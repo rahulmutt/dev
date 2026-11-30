@@ -14,7 +14,7 @@ gh = "2.106.0"
 pi = "1.7.0"
 codex = "0.172.0"
 claude = "2.1.332"
-opencode = { version = "2.4.2", allow_builds = ["@opencode/cli"] }
+opencode = { version = "2.4.3", allow_builds = ["@opencode/cli"] }
 glow = "3.0.0"
 dprint = "0.65.0"
 btop = "1.4.8"
