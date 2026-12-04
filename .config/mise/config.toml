@@ -10,10 +10,10 @@ node = "26.14.0"
 bun = "1.4.5"
 tmux = "3.8"
 tree-sitter = "0.27.2"
-gh = "2.106.0"
-pi = "1.7.0"
-codex = "0.173.0"
-claude = "2.1.335"
+gh = "2.106.1"
+pi = "1.8.0"
+codex = "0.174.0"
+claude = "2.1.336"
 opencode = { version = "2.4.4", allow_builds = ["@opencode/cli"] }
 glow = "3.1.0"
 dprint = "0.66.1"
@@ -21,7 +21,7 @@ btop = "1.4.8"
 bat = "0.27.0"
 ttyd = "1.7.7"
 ast-grep = "0.51.3"
-nono = "0.82.0"
+nono = "0.83.0"
 
 [settings]
 # Install Python only from precompiled (python-build-standalone) builds. The
