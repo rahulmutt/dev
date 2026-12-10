@@ -111,7 +111,7 @@ run_nix_update() {
     while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do envs+=("$1"); shift; done
     shift
     : > "$WORK/calls"
-    rm -rf "$WORK/bin" && mkdir -p "$WORK/bin" && ln -s "$nix/bin/nix" "$WORK/bin/nix"
+    rm -rf "${WORK:?}/bin" && mkdir -p "$WORK/bin" && ln -s "$nix/bin/nix" "$WORK/bin/nix"
     STATUS=0
     OUT="$(env -i PATH="$WORK/bin:$TOOLS:/usr/bin:/bin" CALLS="$WORK/calls" STATE="$WORK/state.json" \
         "${envs[@]}" bash "$NIX_UPDATE" "$@" 2>&1)" || STATUS=$?
