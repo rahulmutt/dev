@@ -10,7 +10,7 @@
 #   1. mise self-update
 #   2. clone the dotfiles repo and sync its dotfiles (sync-dotfiles.sh, which
 #      shows each change and asks before applying it)
-#   3. mise upgrade --interactive --bump
+#   3. mise upgrade --interactive --bump --minimum-release-age 0s
 #   4. install and update the Claude, Codex and pi plugins the (synced)
 #      dotfiles declare, for each of those tools that is installed
 #   5. check Codex hook trust: a plugin updated past what the repo pins can
@@ -69,7 +69,7 @@ if step "cloning ${REPO_URL}" git clone --quiet --depth 1 --branch "$REPO_BRANCH
   step "dotfiles sync" bash "$repo/scripts/sync-dotfiles.sh" || true
 fi
 
-step "toolchain upgrade" mise upgrade --interactive --bump || true
+step "toolchain upgrade" mise upgrade --interactive --bump --minimum-release-age 0s || true
 
 if [ -n "$repo" ]; then
   tool_step claude "claude plugin update" bash "$repo/scripts/install-claude-plugins.sh" --update || true
