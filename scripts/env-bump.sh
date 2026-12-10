@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
-# Bump the environment: the pinned container toolchain in .config/mise/config.toml
-# and Codex hook trust in .codex/config.toml, and render a markdown summary.
+# Bump the environment: the pinned container toolchain in .config/mise/config.toml,
+# the base image pins in base/Dockerfile, and Codex hook trust in
+# .codex/config.toml, and render a markdown summary.
 #
 # Usage:
 #   scripts/env-bump.sh [--summary-out <file>]           # bump, then write the summary
@@ -9,6 +10,8 @@
 #   scripts/env-bump.sh --partial-bump <mise-stderr>     # was the bump partial?
 #   scripts/env-bump.sh --rewrite-hooks <config> <block>  # replace codex hook trust tables
 #   scripts/env-bump.sh --hooks-summary <before> <after>  # render the hook trust changes
+#   scripts/env-bump.sh --rewrite-dockerfile <dockerfile> <pins>  # set base image ARG pins
+#   scripts/env-bump.sh --base-summary <before> <after>   # render the base image pin changes
 #
 # The --summary and --partial-bump forms are pure functions -- over two config
 # files, and over a captured stderr log, respectively -- that run no mise and
@@ -33,6 +36,11 @@ export MISE_OVERRIDE_CONFIG_FILENAMES="$CONFIG"
 # Codex config whose [hooks.state] tables pin the trusted hash of each plugin
 # hook. Only those tables are rewritten; the rest of the file is left alone.
 CODEX_CONFIG=".codex/config.toml"
+
+# The base image. Its `ARG` pins below are bumped to their latest releases;
+# the Debian base is a floating tag (trixie-slim) and needs no bump.
+DOCKERFILE="base/Dockerfile"
+BASE_PINS=(MISE_VERSION NIX_VERSION NIXPKGS_REV)
 
 # --bump keeps each entry's existing precision, and every entry is already an
 # exact three-part version, so bumped entries stay exactly pinned. `mise upgrade`
@@ -170,8 +178,134 @@ render_hooks_summary() {
     echo "$rows"
 }
 
+# Print <dockerfile> with each `ARG <NAME>=<value>` whose NAME appears in
+# <pins> (lines of "<NAME><TAB><value>") set to the pinned value. The comment
+# line directly above `ARG NIXPKGS_REV=` becomes "# <NIXPKGS_NOTE>" -- but only
+# when the revision actually moves, so a day with no new nixpkgs leaves the
+# file byte-identical instead of churning the note's date. Names in <pins>
+# with no matching ARG are ignored. Pure over the two files.
+rewrite_dockerfile() {
+    awk -F'\t' '
+        NR == FNR { pin[$1] = $2; next }
+        { line[++n] = $0 }
+        END {
+            for (i = 1; i <= n; i++) {
+                if (match(line[i], /^ARG [A-Z_]+=/)) {
+                    name = substr(line[i], 5, RLENGTH - 5)
+                    old = substr(line[i], RLENGTH + 1)
+                    if (name in pin && pin[name] != old) {
+                        line[i] = "ARG " name "=" pin[name]
+                        if (name == "NIXPKGS_REV" && ("NIXPKGS_NOTE" in pin) && i > 1 && line[i - 1] ~ /^# /)
+                            line[i - 1] = "# " pin["NIXPKGS_NOTE"]
+                    }
+                }
+            }
+            for (i = 1; i <= n; i++) print line[i]
+        }
+    ' "$2" "$1"
+}
+
+# Markdown table of the $BASE_PINS that differ between two Dockerfiles, or
+# nothing when none moved. Pure over the two files.
+render_base_summary() {
+    local rows
+    rows="$({
+        awk '/^ARG [A-Z_]+=/ { sub(/^ARG /, ""); i = index($0, "="); print "before\t" substr($0, 1, i - 1) "\t" substr($0, i + 1) }' "$1"
+        awk '/^ARG [A-Z_]+=/ { sub(/^ARG /, ""); i = index($0, "="); print "after\t" substr($0, 1, i - 1) "\t" substr($0, i + 1) }' "$2"
+    } | awk -F'\t' -v tracked="${BASE_PINS[*]}" '
+        BEGIN { n = split(tracked, t, " "); for (i = 1; i <= n; i++) want[t[i]] = i }
+        !($2 in want) { next }
+        $1 == "before" { before[$2] = $3; next }
+        { after[$2] = $3 }
+        END {
+            for (i = 1; i <= n; i++) {
+                k = t[i]
+                if ((k in before) && (k in after) && before[k] != after[k])
+                    printf "| `%s` | `%s` | `%s` |\n", k, before[k], after[k]
+            }
+        }
+    ')" || return 1
+
+    [ -n "$rows" ] || return 0
+
+    echo "### Base image"
+    echo
+    echo "Newer releases for the pins in \`$DOCKERFILE\`:"
+    echo
+    echo "| Pin | From | To |"
+    echo "| --- | --- | --- |"
+    echo "$rows"
+}
+
+# Newest tag of the git repo <url> that matches the extended regex <pattern>,
+# in version order. Plain git over HTTPS: no API token, no rate limit.
+latest_tag() {
+    git ls-remote --tags --refs "$1" |
+        sed 's#.*refs/tags/##' |
+        grep -E "$2" |
+        sort -V |
+        tail -n 1
+}
+
+# Write the latest base-image pins to <pins>, as rewrite_dockerfile reads them.
+# Fails, writing nothing usable, if any lookup fails: a pin that silently fell
+# back to "unchanged" would read as "no update" in the PR.
+latest_base_pins() {
+    local out="$1" mise nix nix_candidates v branch branch_sha ref channel release devenv note
+
+    mise="$(latest_tag https://github.com/jdx/mise '^v[0-9]{4}\.[0-9]+\.[0-9]+$')"
+    [ -n "$mise" ] || { echo "env-bump: no mise release tag found" >&2; return 1; }
+
+    # A Nix tag can precede its installer on releases.nixos.org; take the
+    # newest that is actually downloadable.
+    nix_candidates="$(git ls-remote --tags --refs https://github.com/NixOS/nix |
+        sed 's#.*refs/tags/##' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -rV | head -n 5)"
+    nix=""
+    for v in $nix_candidates; do
+        if curl -fsSIL -o /dev/null "https://releases.nixos.org/nix/nix-$v/install"; then
+            nix="$v"
+            break
+        fi
+    done
+    [ -n "$nix" ] || { echo "env-bump: no installable Nix release found" >&2; return 1; }
+
+    # The newest nixos-YY.MM branch whose channel has been released. A channel
+    # in beta redirects to ".../nixos-YY.MMbetaNNN...", a released one to
+    # ".../nixos-YY.MM.NNNN.<rev>"; beta is skipped.
+    branch=""
+    while read -r branch_sha ref; do
+        branch="${ref#refs/heads/}"
+        channel="$(curl -fsS -o /dev/null -w '%{redirect_url}' "https://channels.nixos.org/$branch")" || continue
+        release="${channel##*/}"
+        if [[ "$release" =~ ^${branch//./\\.}\.[0-9]+\.[0-9a-f]+$ ]]; then
+            # The channel URL carries the short rev of the tested commit; the
+            # branch head must be that commit, or the channel moved mid-lookup.
+            if [[ "$branch_sha" != "${release##*.}"* ]]; then
+                echo "env-bump: $branch head $branch_sha is not channel $release" >&2
+                return 1
+            fi
+            break
+        fi
+        branch=""
+    done < <(git ls-remote --heads https://github.com/NixOS/nixpkgs 'refs/heads/nixos-*' |
+        awk '$2 ~ /^refs\/heads\/nixos-[0-9][0-9]\.[0-9][0-9]$/' |
+        sort -t- -k2 -rV)
+    [ -n "$branch" ] || { echo "env-bump: no released nixos channel found" >&2; return 1; }
+
+    # The devenv version is informational (it goes in the note), so a failed
+    # lookup just leaves it out.
+    devenv="$(curl -fsS "https://raw.githubusercontent.com/NixOS/nixpkgs/$branch_sha/pkgs/by-name/de/devenv/package.nix" |
+        sed -nE 's/^[[:space:]]*version = "([^"]+)";.*/\1/p' | head -n 1)" || devenv=""
+    # "nixos-26.11.1731.4d32be5ef474" -> "26.11.1731": the rev is on the ARG line.
+    release="${release#nixos-}"
+    release="${release%.*}"
+    note="$branch as of $(date -u +%Y-%m-%d) ($release${devenv:+, devenv $devenv})."
+
+    printf '%s\t%s\n' MISE_VERSION "$mise" NIX_VERSION "$nix" NIXPKGS_REV "$branch_sha" NIXPKGS_NOTE "$note" >"$out"
+}
+
 usage() {
-    echo "usage: $0 [--summary-out <file>] | --summary <before> <after> | --partial-bump <stderr-file> | --rewrite-hooks <config> <block> | --hooks-summary <before> <after>" >&2
+    echo "usage: $0 [--summary-out <file>] | --summary <before> <after> | --partial-bump <stderr-file> | --rewrite-hooks <config> <block> | --hooks-summary <before> <after> | --rewrite-dockerfile <dockerfile> <pins> | --base-summary <before> <after>" >&2
     exit 2
 }
 
@@ -220,7 +354,7 @@ refresh_codex_hooks() {
 # installs the new version, so the second pass sees a dependency that is both
 # current and present.
 bump() {
-    local summary_out="$1" before codex_before stderr_log block rewritten summary hooks
+    local summary_out="$1" before codex_before docker_before stderr_log block rewritten base_pins summary hooks base
 
     cd "$REPO_ROOT"
 
@@ -229,15 +363,19 @@ bump() {
     stderr_log="$(mktemp)"
     block="$(mktemp)"
     rewritten="$(mktemp)"
+    docker_before="$(mktemp)"
+    base_pins="$(mktemp)"
     # shellcheck disable=SC2064  # expand now: the vars are gone by trap time otherwise
-    trap "rm -f '$before' '$codex_before' '$stderr_log' '$block' '$rewritten'" EXIT
+    trap "rm -f '$before' '$codex_before' '$docker_before' '$base_pins' '$stderr_log' '$block' '$rewritten'" EXIT
     cp "$CONFIG" "$before"
     cp "$CODEX_CONFIG" "$codex_before"
+    cp "$DOCKERFILE" "$docker_before"
 
-    # A failed run must leave no changes behind, in either file.
+    # A failed run must leave no changes behind, in any file.
     restore() {
         cp "$before" "$CONFIG"
         cp "$codex_before" "$CODEX_CONFIG"
+        cp "$docker_before" "$DOCKERFILE"
     }
 
     # A fresh CI runner has never trusted this config, and mise treats an
@@ -291,11 +429,25 @@ bump() {
     # cp, not mv: keep the file's mode rather than mktemp's 0600.
     cp "$rewritten" "$CODEX_CONFIG" || { restore; exit 1; }
 
+    # Bump the base image pins. These aren't mise tools, so they're looked up
+    # directly; a failed lookup refuses the PR like any other partial bump.
+    if ! latest_base_pins "$base_pins" ||
+        ! rewrite_dockerfile "$docker_before" "$base_pins" >"$rewritten"; then
+        echo "env-bump: bumping the base image pins in $DOCKERFILE failed (see above)." >&2
+        restore
+        exit 1
+    fi
+    cp "$rewritten" "$DOCKERFILE" || { restore; exit 1; }
+
     if ! summary="$(render_summary "$before" "$CONFIG")" ||
-        ! hooks="$(render_hooks_summary "$codex_before" "$CODEX_CONFIG")"; then
+        ! hooks="$(render_hooks_summary "$codex_before" "$CODEX_CONFIG")" ||
+        ! base="$(render_base_summary "$docker_before" "$DOCKERFILE")"; then
         echo "env-bump: rendering the summary failed." >&2
         restore
         exit 1
+    fi
+    if [ -n "$base" ]; then
+        summary="$summary"$'\n\n'"$base"
     fi
     if [ -n "$hooks" ]; then
         summary="$summary"$'\n\n'"$hooks"
@@ -331,6 +483,16 @@ main() {
         --hooks-summary)
             [ "$#" -eq 3 ] || usage
             render_hooks_summary "$2" "$3"
+            return 0
+            ;;
+        --rewrite-dockerfile)
+            [ "$#" -eq 3 ] || usage
+            rewrite_dockerfile "$2" "$3"
+            return 0
+            ;;
+        --base-summary)
+            [ "$#" -eq 3 ] || usage
+            render_base_summary "$2" "$3"
             return 0
             ;;
     esac
