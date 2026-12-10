@@ -1,7 +1,8 @@
 name: Env Bump
 
 # Daily check for newer releases of the pinned container toolchain in
-# .config/mise/config.toml, plus a refresh of the Codex hook trust pinned in
+# .config/mise/config.toml and of the base image pins (mise, Nix, nixpkgs) in
+# base/Dockerfile, plus a refresh of the Codex hook trust pinned in
 # .codex/config.toml. If anything moved, open -- or refresh -- a single
 # rolling PR.
 #
@@ -95,6 +96,7 @@ jobs:
           add-paths: |
             .config/mise/config.toml
             .codex/config.toml
+            base/Dockerfile
           commit-message: "chore(env): bump toolchain and refresh codex hook trust"
           title: "chore(env): bump toolchain and refresh codex hook trust"
           body-path: ${{ runner.temp }}/env-bump-body.md

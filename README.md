@@ -201,29 +201,39 @@ about 26 GitHub API calls and the unauthenticated limit is 60 per hour:
 `docker build --secret id=github_token,env=GITHUB_TOKEN …`.
 
 A daily workflow (`.github/workflows/env-bump.yaml`, running
-`scripts/env-bump.sh`) bumps every pin to its latest release and re-trusts
-the Codex plugin hooks, then opens or refreshes a single `env-bump` PR whose
+`scripts/env-bump.sh`) bumps every pin to its latest release -- including the
+mise, Nix and nixpkgs pins in `base/Dockerfile` -- and re-trusts the Codex
+plugin hooks, then opens or refreshes a single `env-bump` PR whose
 devpod checks prove the result still installs and validates.
 
 Inside a container, `env-update [command…]` brings the whole environment up
 to date, then execs the command if one is given (e.g. `env-update claude`):
 
-1. `mise self-update`.
-2. Syncs the dotfiles from a fresh clone of `main` (`sync-dotfiles.sh`, which
-   shows each change and asks before applying it).
-3. `mise upgrade --interactive --bump`.
-4. Installs and updates the plugins the dotfiles declare, for each of Claude,
+1. Clones `main`. If its `base/env-update.sh` differs from the running one,
+   hands over to it (same arguments, same clone), so `env-update` updates
+   itself rather than staying at the image's version.
+2. `mise self-update`.
+3. Syncs the dotfiles from the clone (`sync-dotfiles.sh`, which shows each
+   change and asks before applying it).
+4. `mise upgrade --interactive --bump --minimum-release-age 0s`.
+5. Brings Nix and devenv to `main`'s `NIX_VERSION` and `NIXPKGS_REV` in
+   `base/Dockerfile` (`scripts/nix-update.sh`), so a container built from an
+   older image catches up without a rebuild. A new Nix is fetched before the
+   profile changes and the old one is put back if the swap fails. Whenever
+   either moves, the profile's old generations are dropped and the store is
+   garbage-collected, deleting the versions they replaced.
+6. Installs and updates the plugins the dotfiles declare, for each of Claude,
    Codex and pi that is installed (`scripts/install-claude-plugins.sh`,
    `install-codex-plugins.sh` and `install-pi-packages.sh`, each with
    `--update`; pinned pi packages stay put).
-5. Checks Codex hook trust: a plugin updated past the version `main` pinned
+7. Checks Codex hook trust: a plugin updated past the version `main` pinned
    trust for can leave a hook untrusted, which codex silently skips. It says
    how to re-trust if so.
 
 The sync runs before the upgrade because it replaces
 `~/.config/mise/config.toml` with the repo's pins; the upgrade then bumps
-anything newer on top. Steps 2–5 run from the clone, so they use the current
-scripts rather than the image's. A failed or cancelled step only warns.
+anything newer on top. Everything after step 1 runs from the clone, so it
+uses the current scripts rather than the image's. A failed or cancelled step only warns.
 `--bump` rewrites the container's copy of the config, not this repo's, and
 `self-update` moves mise past the image's pinned version for that container.
 

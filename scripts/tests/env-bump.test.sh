@@ -249,6 +249,56 @@ OUT="$(bash "$BUMP" --hooks-summary "$WORK/codex-before.toml" "$WORK/codex-befor
 if [ -z "$OUT" ]; then ok "empty output"; else bad "empty output (got: $OUT)"; fi
 
 # ===========================================================================
+# Base image pins: a Dockerfile shaped like base/Dockerfile, with untracked
+# ARGs (with and without a value) around the tracked ones.
+cat > "$WORK/Dockerfile" <<'EOF'
+FROM debian:trixie-slim
+ARG USERNAME=dev
+ARG NIX_VERSION=2.35.2
+# nixos-26.05 as of 2026-10-02 (devenv 2.1.2).
+ARG NIXPKGS_REV=aaaa
+ARG MISE_VERSION=v2026.10.0
+ARG TARGETARCH
+EOF
+printf '%s\t%s\n' MISE_VERSION v2026.12.6 NIX_VERSION 2.36.0 NIXPKGS_REV bbbb \
+    NIXPKGS_NOTE 'nixos-26.11 as of 2026-12-10 (26.11.1731, devenv 2.4.0).' > "$WORK/pins.tsv"
+
+echo
+echo "test: --rewrite-dockerfile sets each tracked ARG and the nixpkgs note"
+OUT="$(bash "$BUMP" --rewrite-dockerfile "$WORK/Dockerfile" "$WORK/pins.tsv")"
+printf '%s\n' "$OUT" > "$WORK/Dockerfile.after"
+assert_contains "$OUT" 'ARG MISE_VERSION=v2026.12.6' "mise pin"
+assert_contains "$OUT" 'ARG NIX_VERSION=2.36.0' "nix pin"
+assert_contains "$OUT" "$(printf '# nixos-26.11 as of 2026-12-10 (26.11.1731, devenv 2.4.0).\nARG NIXPKGS_REV=bbbb')" "nixpkgs pin and its note"
+assert_contains "$OUT" 'ARG USERNAME=dev' "untracked ARG kept"
+assert_contains "$OUT" 'ARG TARGETARCH' "ARG without a value kept"
+assert_contains "$OUT" 'FROM debian:trixie-slim' "base image line kept"
+assert_not_contains "$OUT" 'NIXPKGS_NOTE' "the note is not written as an ARG"
+
+echo
+echo "test: --rewrite-dockerfile keeps the nixpkgs note when the rev didn't move"
+printf '%s\t%s\n' NIXPKGS_REV aaaa NIXPKGS_NOTE 'nixos-26.05 as of 2099-01-01 (26.05.1, devenv 9).' > "$WORK/same.tsv"
+OUT="$(bash "$BUMP" --rewrite-dockerfile "$WORK/Dockerfile" "$WORK/same.tsv")"
+if [ "$OUT" = "$(cat "$WORK/Dockerfile")" ]; then ok "file unchanged"; else bad "file unchanged (got: $OUT)"; fi
+
+echo
+echo "test: --base-summary lists the moved pins"
+OUT="$(bash "$BUMP" --base-summary "$WORK/Dockerfile" "$WORK/Dockerfile.after")"
+assert_contains "$OUT" '### Base image' "section heading"
+# shellcheck disable=SC2016
+assert_contains "$OUT" '| `MISE_VERSION` | `v2026.10.0` | `v2026.12.6` |' "mise row"
+# shellcheck disable=SC2016
+assert_contains "$OUT" '| `NIX_VERSION` | `2.35.2` | `2.36.0` |' "nix row"
+# shellcheck disable=SC2016
+assert_contains "$OUT" '| `NIXPKGS_REV` | `aaaa` | `bbbb` |' "nixpkgs row"
+assert_not_contains "$OUT" 'USERNAME' "untracked ARG not listed"
+
+echo
+echo "test: --base-summary prints nothing when no pin moved"
+OUT="$(bash "$BUMP" --base-summary "$WORK/Dockerfile" "$WORK/Dockerfile")"
+if [ -z "$OUT" ]; then ok "empty output"; else bad "empty output (got: $OUT)"; fi
+
+# ===========================================================================
 echo
 if [ "$FAIL" -eq 0 ]; then
     printf '\033[32mAll %d checks passed.\033[0m\n' "$PASS"
