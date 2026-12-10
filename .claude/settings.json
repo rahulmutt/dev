@@ -75,4 +75,18 @@
   "skipDangerousModePermissionPrompt": true,
   "theme": "dark",
   "showTurnDuration": true
+  "modelSettings": {
+    "claude-fable-5-2": {
+      "autoCompactWindow": 400000
+    },
+    "claude-opus-5-5": {
+      "autoCompactWindow": 400000
+    },
+    "claude-sonnet-5-5": {
+      "autoCompactWindow": 400000
+    },
+    "claude-haiku-5-5": {
+      "autoCompactWindow": 400000
+    }
+  }
 }
