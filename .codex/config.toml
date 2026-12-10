@@ -58,12 +58,12 @@ trusted_content_hash = "sha256:1d37330bb9c2ecd4120be743296f0185e3e81a46d27084b2d
 
 [hooks.state."ponytail@ponytail:hooks/claude-codex-hooks.json:session_start:0:0"]
 trusted_hash = "sha256:defea43402fc8edba23234c694a1117cf80efc2da38968a40a1004cd9d63f725"
-trusted_content_hash = "sha256:1e615fa02f5d410397e290c54acca83550d3770a5888248d401565623a00bd3d"
+trusted_content_hash = "sha256:7e8a17c49068b0413b985c3d2c0ea237ca8d093eaae8e22d6ba3d54de06d2d3e"
 
 [hooks.state."ponytail@ponytail:hooks/claude-codex-hooks.json:subagent_start:0:0"]
 trusted_hash = "sha256:5b2c1dfa8c7ecc5e8881c8e69479f65d46ed727e0bc5b8e7b4553cee9e5c3daf"
-trusted_content_hash = "sha256:1e615fa02f5d410397e290c54acca83550d3770a5888248d401565623a00bd3d"
+trusted_content_hash = "sha256:7e8a17c49068b0413b985c3d2c0ea237ca8d093eaae8e22d6ba3d54de06d2d3e"
 
 [hooks.state."ponytail@ponytail:hooks/claude-codex-hooks.json:user_prompt_submit:0:0"]
 trusted_hash = "sha256:5aa5ec474e0bb546f207794993b37fdf7507e54a64e09216be164c5b7b42a197"
-trusted_content_hash = "sha256:1e615fa02f5d410397e290c54acca83550d3770a5888248d401565623a00bd3d"
+trusted_content_hash = "sha256:7e8a17c49068b0413b985c3d2c0ea237ca8d093eaae8e22d6ba3d54de06d2d3e"
