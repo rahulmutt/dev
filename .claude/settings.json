@@ -70,11 +70,6 @@
   "feedbackSurveyRate": 0,
   "feedbackDrafts": "off",
   "spinnerTipsEnabled": false,
-  "autoCompactWindow": 400000,
-  "tui": "fullscreen",
-  "skipDangerousModePermissionPrompt": true,
-  "theme": "dark",
-  "showTurnDuration": true
   "modelSettings": {
     "claude-fable-5-2": {
       "autoCompactWindow": 400000
@@ -88,5 +83,10 @@
     "claude-haiku-5-5": {
       "autoCompactWindow": 400000
     }
-  }
+  },
+  "autoCompactWindow": 400000,
+  "tui": "fullscreen",
+  "skipDangerousModePermissionPrompt": true,
+  "theme": "dark",
+  "showTurnDuration": true
 }
