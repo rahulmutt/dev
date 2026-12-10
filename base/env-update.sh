@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# env-update — update mise, the dotfiles, the toolchain and the agent plugins,
-# then run a command.
+# env-update — update mise, the dotfiles, the toolchain, Nix and devenv, and
+# the agent plugins, then run a command.
 #
 #   env-update                  # update, then exit
 #   env-update claude --resume  # update, then exec `claude --resume`
@@ -11,14 +11,16 @@
 #   2. clone the dotfiles repo and sync its dotfiles (sync-dotfiles.sh, which
 #      shows each change and asks before applying it)
 #   3. mise upgrade --interactive --bump --minimum-release-age 0s
-#   4. install and update the Claude, Codex and pi plugins the (synced)
+#   4. bring Nix and devenv to the repo's pins in base/Dockerfile, deleting
+#      the versions they replace (nix-update.sh), if nix is installed
+#   5. install and update the Claude, Codex and pi plugins the (synced)
 #      dotfiles declare, for each of those tools that is installed
-#   5. check Codex hook trust: a plugin updated past what the repo pins can
+#   6. check Codex hook trust: a plugin updated past what the repo pins can
 #      leave its hook untrusted, which codex silently skips
 #
 # The sync comes before the upgrade because it replaces
 # ~/.config/mise/config.toml with the repo's pins; the upgrade then bumps
-# anything newer on top, rather than the sync undoing the bumps. Steps 2-5 run
+# anything newer on top, rather than the sync undoing the bumps. Steps 2 and 4-6 run
 # from the fresh clone, so they use the current scripts, not the image's. A
 # failed or cancelled step only warns, so the wrapped command still runs
 # offline.
@@ -30,7 +32,7 @@ set -euo pipefail
 
 # Like post-create.sh, this may run without the image's ENV PATH
 # (base/Dockerfile), e.g. under DevPod's Kubernetes provider.
-export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
+export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$HOME/.nix-profile/bin:$PATH"
 
 REPO_URL="${DOTFILES_REPO:-https://github.com/rahulmutt/dev.git}"
 REPO_BRANCH="${DOTFILES_BRANCH:-main}"
@@ -72,6 +74,12 @@ fi
 step "toolchain upgrade" mise upgrade --interactive --bump --minimum-release-age 0s || true
 
 if [ -n "$repo" ]; then
+  # After the toolchain upgrade, which provides the jq it needs.
+  if command -v nix >/dev/null 2>&1; then
+    step "nix update" bash "$repo/scripts/nix-update.sh" "$repo/base/Dockerfile" || true
+  else
+    echo "env-update: nix not installed, skipping its update"
+  fi
   tool_step claude "claude plugin update" bash "$repo/scripts/install-claude-plugins.sh" --update || true
   tool_step codex "codex plugin update" bash "$repo/scripts/install-codex-plugins.sh" --update || true
   tool_step pi "pi package update" bash "$repo/scripts/install-pi-packages.sh" --update || true
