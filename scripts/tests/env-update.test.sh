@@ -66,15 +66,36 @@ done
 # every run: record it relative to the clone.
 # shellcheck disable=SC2016 # $1 and ${...} belong to the stub, not this shell
 printf '#!/bin/sh\necho "nix-update ${1#*/dev/}" >> "$CALLS"\nexit "${FAIL_NIX_UPDATE:-0}"\n' > "$FIXTURE/scripts/nix-update.sh"
-git -C "$FIXTURE" init -q -b main
-git -C "$FIXTURE" add -A
-git -C "$FIXTURE" -c user.name=t -c user.email=t@t commit -q -m fixture
+# The fixture's env-update is this one, so the runs below don't hand over.
+mkdir -p "$FIXTURE/base"
+cp "$ENV_UPDATE" "$FIXTURE/base/env-update.sh"
+commit_fixture() {
+    git -C "$1" init -q -b main
+    git -C "$1" add -A
+    git -C "$1" -c user.name=t -c user.email=t@t commit -q -m fixture
+}
+commit_fixture "$FIXTURE"
+
+# Two more repos whose env-update differs, so the run hands over to it:
+# FIXTURE_STUB's records how it was called; FIXTURE_REAL's is this script plus
+# a comment, so the handover runs the real steps.
+FIXTURE_STUB="$WORK/repo-stub"
+cp -R "$FIXTURE" "$FIXTURE_STUB" && rm -rf "$FIXTURE_STUB/.git"
+# shellcheck disable=SC2016 # $1, $@ and ${...} belong to the stub, not this shell
+printf '#!/bin/sh\n[ -d "${ENV_UPDATE_CLONE:-}/dev" ] && c=clone || c=no-clone\necho "new env-update $c $*" >> "$CALLS"\n' \
+    > "$FIXTURE_STUB/base/env-update.sh"
+commit_fixture "$FIXTURE_STUB"
+FIXTURE_REAL="$WORK/repo-real"
+cp -R "$FIXTURE" "$FIXTURE_REAL" && rm -rf "$FIXTURE_REAL/.git"
+echo "# a newer env-update" >> "$FIXTURE_REAL/base/env-update.sh"
+commit_fixture "$FIXTURE_REAL"
 
 # The wrapped command: records each argument on its own line, exits with $1.
 cat > "$WORK/wrapped" <<'EOF'
 #!/bin/sh
 code="$1"; shift
 echo "wrapped" >> "$CALLS"
+[ -n "${ENV_UPDATE_CLONE:-}" ] && echo "leaked ENV_UPDATE_CLONE" >> "$CALLS"
 for a in "$@"; do echo "arg:$a" >> "$CALLS"; done
 exit "$code"
 EOF
@@ -113,6 +134,27 @@ install-pi-packages --update
 codex-hook-hashes --check" \
     "self-updates, syncs, upgrades, updates nix to the clone's pins, updates each tool's plugins, then checks codex hook trust"
 assert_eq "$(ls -A "$WORK/tmp")" "" "removes its clone"
+assert_not_contains "$STDOUT_OUT" "running the newer env-update" "doesn't hand over when the clone's env-update is this one"
+
+# --- updates itself -------------------------------------------------------------
+run_env_update DOTFILES_REPO="file://$FIXTURE_STUB" -- "$WORK/wrapped" 0 "two words" plain
+assert_eq "$CALLS_OUT" "new env-update clone $WORK/wrapped 0 two words plain" \
+    "hands over to the clone's newer env-update, with its args and its clone, before doing anything"
+assert_contains "$STDOUT_OUT" "running the newer env-update from main" "says it handed over"
+
+run_env_update DOTFILES_REPO="file://$FIXTURE_REAL" -- "$WORK/wrapped" 0
+assert_eq "$STATUS" 0 "the newer env-update runs the command"
+assert_eq "$CALLS_OUT" "mise self-update
+sync-dotfiles
+mise upgrade --interactive --bump --minimum-release-age 0s
+nix-update base/Dockerfile
+install-claude-plugins --update
+install-codex-plugins --update
+install-pi-packages --update
+codex-hook-hashes --check
+wrapped" \
+    "runs each step once, from the newer env-update, without cloning again or leaking its handover variable"
+assert_eq "$(ls -A "$WORK/tmp")" "" "the newer env-update removes the clone it was handed"
 
 # --- wraps a command --------------------------------------------------------
 run_env_update -- "$WORK/wrapped" 0 "two words" plain

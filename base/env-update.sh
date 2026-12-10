@@ -7,9 +7,12 @@
 #   env-update claude --resume  # update, then exec `claude --resume`
 #
 # In order:
+#   0. clone the dotfiles repo and, if its base/env-update.sh differs from this
+#      script, exec that one instead, with the same arguments and the same
+#      clone -- so env-update updates itself, not just what it runs
 #   1. mise self-update
-#   2. clone the dotfiles repo and sync its dotfiles (sync-dotfiles.sh, which
-#      shows each change and asks before applying it)
+#   2. sync the clone's dotfiles (sync-dotfiles.sh, which shows each change and
+#      asks before applying it)
 #   3. mise upgrade --interactive --bump --minimum-release-age 0s
 #   4. bring Nix and devenv to the repo's pins in base/Dockerfile, deleting
 #      the versions they replace (nix-update.sh), if nix is installed
@@ -21,13 +24,18 @@
 # The sync comes before the upgrade because it replaces
 # ~/.config/mise/config.toml with the repo's pins; the upgrade then bumps
 # anything newer on top, rather than the sync undoing the bumps. Steps 2 and 4-6 run
-# from the fresh clone, so they use the current scripts, not the image's. A
+# from the fresh clone, and step 0 makes this script the clone's too, so
+# they all use the current scripts, not the image's. A
 # failed or cancelled step only warns, so the wrapped command still runs
 # offline.
 #
 # Overridable via environment:
 #   DOTFILES_REPO    git URL to clone   (default: https://github.com/rahulmutt/dev.git)
 #   DOTFILES_BRANCH  branch to clone    (default: main)
+#
+# Set by env-update for the copy it hands over to (step 0), not by hand:
+#   ENV_UPDATE_CLONE  the clone's parent directory: reuse it, and own its
+#                     cleanup, rather than cloning again or handing over again
 set -euo pipefail
 
 # Like post-create.sh, this may run without the image's ENV PATH
@@ -60,14 +68,32 @@ tool_step() {
   step "$@"
 }
 
-clone="$(mktemp -d)"
-trap 'rm -rf "$clone"' EXIT
+repo=""
+if [ -n "${ENV_UPDATE_CLONE:-}" ]; then
+  # Handed over from an older env-update, which already cloned.
+  clone="$ENV_UPDATE_CLONE"
+  unset ENV_UPDATE_CLONE
+  trap 'rm -rf "$clone"' EXIT
+  [ -d "$clone/dev" ] && repo="$clone/dev"
+else
+  clone="$(mktemp -d)"
+  trap 'rm -rf "$clone"' EXIT
+  if step "cloning ${REPO_URL}" git clone --quiet --depth 1 --branch "$REPO_BRANCH" "$REPO_URL" "$clone/dev"; then
+    repo="$clone/dev"
+    # Hand over to the clone's env-update if it changed, before doing anything
+    # it might do differently. It reuses this clone and cleans it up; exec
+    # skips this script's EXIT trap.
+    if [ -f "$repo/base/env-update.sh" ] && ! cmp -s "${BASH_SOURCE[0]}" "$repo/base/env-update.sh"; then
+      echo "env-update: running the newer env-update from ${REPO_BRANCH}"
+      trap - EXIT
+      ENV_UPDATE_CLONE="$clone" exec bash "$repo/base/env-update.sh" "$@"
+    fi
+  fi
+fi
 
 step "mise self-update" mise self-update || true
 
-repo=""
-if step "cloning ${REPO_URL}" git clone --quiet --depth 1 --branch "$REPO_BRANCH" "$REPO_URL" "$clone/dev"; then
-  repo="$clone/dev"
+if [ -n "$repo" ]; then
   step "dotfiles sync" bash "$repo/scripts/sync-dotfiles.sh" || true
 fi
 
