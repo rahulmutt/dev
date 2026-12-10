@@ -101,7 +101,7 @@ run_env_update --
 assert_eq "$STATUS" 0 "exits 0 with no args"
 assert_eq "$CALLS_OUT" "mise self-update
 sync-dotfiles
-mise upgrade --interactive --bump
+mise upgrade --interactive --bump --minimum-release-age 0s
 install-claude-plugins --update
 install-codex-plugins --update
 install-pi-packages --update
@@ -122,7 +122,7 @@ assert_eq "$(ls -A "$WORK/tmp")" "" "removes its clone before exec'ing the comma
 # --- a failed step doesn't block the rest -----------------------------------
 run_env_update MISE_FAIL=self-update -- "$WORK/wrapped" 0
 assert_eq "$STATUS" 0 "a failed self-update still runs the command"
-assert_contains "$CALLS_OUT" "$(printf 'sync-dotfiles\nmise upgrade --interactive --bump')" "syncs and upgrades after a failed self-update"
+assert_contains "$CALLS_OUT" "$(printf 'sync-dotfiles\nmise upgrade --interactive --bump --minimum-release-age 0s')" "syncs and upgrades after a failed self-update"
 assert_contains "$STDERR_OUT" "env-update: mise self-update failed (exit 3), continuing" "warns on a failed self-update"
 
 run_env_update FAIL_SYNC_DOTFILES=1 -- "$WORK/wrapped" 0
@@ -146,7 +146,7 @@ assert_contains "$STDERR_OUT" "toolchain upgrade failed (exit 3)" "warns on a fa
 # --- no clone, no tools -------------------------------------------------------
 run_env_update DOTFILES_REPO="file://$WORK/nowhere" -- "$WORK/wrapped" 0
 assert_eq "$STATUS" 0 "a failed clone still runs the command"
-assert_eq "$CALLS_OUT" "$(printf 'mise self-update\nmise upgrade --interactive --bump\nwrapped')" \
+assert_eq "$CALLS_OUT" "$(printf 'mise self-update\nmise upgrade --interactive --bump --minimum-release-age 0s\nwrapped')" \
     "skips the sync and plugins but still upgrades without a clone"
 assert_contains "$STDERR_OUT" "cloning file://$WORK/nowhere failed" "warns on a failed clone"
 

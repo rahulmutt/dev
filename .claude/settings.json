@@ -74,7 +74,7 @@
   "tui": "fullscreen",
   "skipDangerousModePermissionPrompt": true,
   "theme": "dark",
-  "showTurnDuration": true
+  "showTurnDuration": true,
   "modelSettings": {
     "claude-fable-5-2": {
       "autoCompactWindow": 400000
