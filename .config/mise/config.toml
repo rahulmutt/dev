@@ -22,6 +22,7 @@ bat = "0.27.0"
 ttyd = "1.7.7"
 ast-grep = "0.51.3"
 nono = "0.83.0"
+antigravity-cli = "1.5.29"
 
 [settings]
 # Install Python only from precompiled (python-build-standalone) builds. The

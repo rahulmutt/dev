@@ -210,7 +210,7 @@ about 26 GitHub API calls and the unauthenticated limit is 60 per hour:
 
 A daily workflow (`.github/workflows/env-bump.yaml`, running
 `scripts/env-bump.sh`) bumps every pin to its latest release -- including the
-mise, Nix, nixpkgs and agy pins in `base/Dockerfile` -- and re-trusts the Codex
+mise, Nix and nixpkgs pins in `base/Dockerfile` -- and re-trusts the Codex
 plugin hooks, then opens or refreshes a single `env-bump` PR whose
 devpod checks prove the result still installs and validates.
 
@@ -230,13 +230,11 @@ to date, then execs the command if one is given (e.g. `env-update claude`):
    profile changes and the old one is put back if the swap fails. Whenever
    either moves, the profile's old generations are dropped and the store is
    garbage-collected, deleting the versions they replaced.
-6. Brings agy to `main`'s `AGY_VERSION` in `base/Dockerfile`
-   (`scripts/install-agy.sh --from`), installing it if the image predates it.
-7. Installs and updates the plugins the dotfiles declare, for each of Claude,
+6. Installs and updates the plugins the dotfiles declare, for each of Claude,
    Codex, pi and agy that is installed (`scripts/install-claude-plugins.sh`,
    `install-codex-plugins.sh` and `install-pi-packages.sh`, each with
    `--update`, and `install-agy-plugins.sh`; pinned pi packages stay put).
-8. Checks Codex hook trust: a plugin updated past the version `main` pinned
+7. Checks Codex hook trust: a plugin updated past the version `main` pinned
    trust for can leave a hook untrusted, which codex silently skips. It says
    how to re-trust if so.
 
@@ -276,13 +274,12 @@ The same file also turns on pi's built-in `codemode` tool (`"defaultTools":
 
 ### Antigravity (agy)
 
-Google ships the Antigravity CLI only as a tarball per build (no npm package or
-GitHub release), so mise can't manage it. `base/Dockerfile` pins it as
-`AGY_VERSION=<version>-<build id>`, `scripts/install-agy.sh` installs that build
-as `~/.local/bin/agy`, and Env Bump moves the pin to the build Google's updater
-names for both architectures. Its own self-updater is off
-(`AGY_CLI_DISABLE_AUTO_UPDATE=true`); `env-update` brings it to the pin. It is
-one ~340 MB binary, which the image now carries.
+mise installs the Antigravity CLI from its GitHub releases
+(`antigravity-cli` in `.config/mise/config.toml`, the registry's name for
+`aqua:google-antigravity/antigravity-cli`; it provides `agy`), so it is pinned,
+bumped and upgraded like every other tool. Its own self-updater is off
+(`AGY_CLI_DISABLE_AUTO_UPDATE=true` in `base/Dockerfile`) so it stays on the
+pin. It is one ~340 MB binary, which the image now carries.
 
 Sign in once per container with `agy login --no-browser` (it prints a URL to
 open on your machine), or set `GEMINI_API_KEY` and `"modelProvider": "gemini"`

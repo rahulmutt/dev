@@ -19,6 +19,8 @@ ENV PUPPETEER_SKIP_DOWNLOAD=1
 ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
 ENV CHROME_BIN=/usr/bin/chromium
 ENV CHROME_PATH=/usr/bin/chromium
+# mise pins agy (Antigravity); its own self-updater would move it off the pin.
+ENV AGY_CLI_DISABLE_AUTO_UPDATE=true
 
 # ---- install system deps ----
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -133,15 +135,6 @@ RUN --mount=type=cache,id=mise-downloads-${TARGETARCH},target=/home/${USERNAME}/
       rel="${d#"${MISE_DATA_DIR}"/downloads/}"; \
       [ -d "${MISE_DATA_DIR}/installs/${rel}" ] || rm -rf "$d"; \
     done
-
-# ---- antigravity (agy) ----
-# Google ships agy only as a tarball from its own bucket (no npm package or
-# GitHub release), so it is pinned here as <version>-<build id> and Env Bump
-# moves the pin. Its self-updater is off: env-update brings it to the pin.
-ENV AGY_CLI_DISABLE_AUTO_UPDATE=true
-ARG AGY_VERSION=1.5.29-4984632496750592
-RUN --mount=type=bind,source=scripts/install-agy.sh,target=/tmp/install-agy.sh \
-    bash /tmp/install-agy.sh "${AGY_VERSION}"
 
 # ---- dev tooling ----
 RUN git clone https://github.com/tmux-plugins/tpm "${HOME}/.tmux/plugins/tpm" \

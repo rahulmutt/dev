@@ -161,7 +161,6 @@ mise_path="$(command -v mise || true)"
 for tool in $tools; do
   case "$tool" in
     tmux) flag="-V" ;;  # tmux has no --version
-    agy) flag="--help" ;;  # runs it; --version isn't a documented flag
     *) flag="--version" ;;
   esac
 

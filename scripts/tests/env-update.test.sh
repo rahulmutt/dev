@@ -66,9 +66,6 @@ done
 # every run: record it relative to the clone.
 # shellcheck disable=SC2016 # $1 and ${...} belong to the stub, not this shell
 printf '#!/bin/sh\necho "nix-update ${1#*/dev/}" >> "$CALLS"\nexit "${FAIL_NIX_UPDATE:-0}"\n' > "$FIXTURE/scripts/nix-update.sh"
-# Likewise install-agy.sh --from <Dockerfile>.
-# shellcheck disable=SC2016 # $1, $2 and ${...} belong to the stub, not this shell
-printf '#!/bin/sh\necho "install-agy $1 ${2#*/dev/}" >> "$CALLS"\nexit "${FAIL_INSTALL_AGY:-0}"\n' > "$FIXTURE/scripts/install-agy.sh"
 # The fixture's env-update is this one, so the runs below don't hand over.
 mkdir -p "$FIXTURE/base"
 cp "$ENV_UPDATE" "$FIXTURE/base/env-update.sh"
@@ -131,13 +128,12 @@ assert_eq "$CALLS_OUT" "mise self-update
 sync-dotfiles
 mise upgrade --interactive --bump --minimum-release-age 0s
 nix-update base/Dockerfile
-install-agy --from base/Dockerfile
 install-claude-plugins --update
 install-codex-plugins --update
 install-pi-packages --update
 install-agy-plugins
 codex-hook-hashes --check" \
-    "self-updates, syncs, upgrades, updates nix and agy to the clone's pins, updates each tool's plugins, then checks codex hook trust"
+    "self-updates, syncs, upgrades, updates nix to the clone's pins, updates each tool's plugins, then checks codex hook trust"
 assert_eq "$(ls -A "$WORK/tmp")" "" "removes its clone"
 assert_not_contains "$STDOUT_OUT" "running the newer env-update" "doesn't hand over when the clone's env-update is this one"
 
@@ -153,7 +149,6 @@ assert_eq "$CALLS_OUT" "mise self-update
 sync-dotfiles
 mise upgrade --interactive --bump --minimum-release-age 0s
 nix-update base/Dockerfile
-install-agy --from base/Dockerfile
 install-claude-plugins --update
 install-codex-plugins --update
 install-pi-packages --update
@@ -198,11 +193,6 @@ assert_eq "$STATUS" 0 "a failed nix update still runs the command"
 assert_contains "$CALLS_OUT" "install-claude-plugins --update" "updates plugins after a failed nix update"
 assert_contains "$STDERR_OUT" "env-update: nix update failed (exit 1), continuing" "warns on a failed nix update"
 
-run_env_update FAIL_INSTALL_AGY=1 -- "$WORK/wrapped" 0
-assert_eq "$STATUS" 0 "a failed agy update still runs the command"
-assert_contains "$CALLS_OUT" "install-agy-plugins" "updates agy plugins after a failed agy update"
-assert_contains "$STDERR_OUT" "env-update: agy update failed (exit 1), continuing" "warns on a failed agy update"
-
 run_env_update MISE_FAIL=upgrade -- "$WORK/wrapped" 0
 assert_eq "$STATUS" 0 "a failed upgrade still runs the command"
 assert_contains "$STDERR_OUT" "toolchain upgrade failed (exit 3)" "warns on a failed upgrade"
@@ -215,9 +205,7 @@ assert_eq "$CALLS_OUT" "$(printf 'mise self-update\nmise upgrade --interactive -
 assert_contains "$STDERR_OUT" "cloning file://$WORK/nowhere failed" "warns on a failed clone"
 
 TOOLS_DIR="$WORK/empty" run_env_update --
-assert_not_contains "$CALLS_OUT" "plugins" "skips plugins for tools that aren't installed"
-assert_not_contains "$CALLS_OUT" "pi-packages" "skips pi packages without pi"
-assert_contains "$CALLS_OUT" "install-agy --from base/Dockerfile" "installs agy even when it is missing"
+assert_not_contains "$CALLS_OUT" "install-" "skips plugins for tools that aren't installed"
 assert_not_contains "$CALLS_OUT" "codex-hook-hashes" "skips the hook check without codex"
 assert_not_contains "$CALLS_OUT" "nix-update" "skips the nix update without nix"
 assert_contains "$STDOUT_OUT" "nix not installed, skipping its update" "says it skipped the nix update"
