@@ -113,7 +113,7 @@ for v in 1.5.29 latest '1.5.29-111;rm'; do
     run_install "$WORK/home4" "$v"
     assert_status 1 "rejects '$v'"
 done
-[ ! -e "$WORK/home4/.local/bin/agy" ] && ok "installs nothing" || bad "installs nothing"
+if [ ! -e "$WORK/home4/.local/bin/agy" ]; then ok "installs nothing"; else bad "installs nothing"; fi
 
 echo
 echo "test: a build that doesn't exist fails, keeping the installed agy"
