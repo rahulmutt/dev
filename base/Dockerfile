@@ -19,6 +19,8 @@ ENV PUPPETEER_SKIP_DOWNLOAD=1
 ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
 ENV CHROME_BIN=/usr/bin/chromium
 ENV CHROME_PATH=/usr/bin/chromium
+# mise pins agy (Antigravity); its own self-updater would move it off the pin.
+ENV AGY_CLI_DISABLE_AUTO_UPDATE=true
 
 # ---- install system deps ----
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -143,6 +145,7 @@ RUN git clone https://github.com/tmux-plugins/tpm "${HOME}/.tmux/plugins/tpm" \
 COPY --chown=${USERNAME}:${USERNAME} ./.claude/ /home/${USERNAME}/.claude/
 COPY --chown=${USERNAME}:${USERNAME} ./.codex/ /home/${USERNAME}/.codex/
 COPY --chown=${USERNAME}:${USERNAME} ./.config/ /home/${USERNAME}/.config/
+COPY --chown=${USERNAME}:${USERNAME} ./.gemini/ /home/${USERNAME}/.gemini/
 COPY --chown=${USERNAME}:${USERNAME} ./.pi/ /home/${USERNAME}/.pi/
 COPY --chown=${USERNAME}:${USERNAME} ./.tmux.conf /home/${USERNAME}/.tmux.conf
 
@@ -170,6 +173,12 @@ RUN --mount=type=bind,source=scripts/install-codex-plugins.sh,target=/tmp/instal
 # the build.
 RUN --mount=type=bind,source=scripts/install-pi-packages.sh,target=/tmp/install-pi-packages.sh \
     bash /tmp/install-pi-packages.sh
+
+# ---- agy plugins ----
+# Install the plugins .config/antigravity/plugins.json lists. Not best effort:
+# a failed plugin fails the build.
+RUN --mount=type=bind,source=scripts/install-agy-plugins.sh,target=/tmp/install-agy-plugins.sh \
+    bash /tmp/install-agy-plugins.sh
 
 # ---- tmux and nvim plugins ----
 # Best effort, as they were in post-create.sh.

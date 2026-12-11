@@ -16,7 +16,7 @@
 #   3. mise upgrade --interactive --bump --minimum-release-age 0s
 #   4. bring Nix and devenv to the repo's pins in base/Dockerfile, deleting
 #      the versions they replace (nix-update.sh), if nix is installed
-#   5. install and update the Claude, Codex and pi plugins the (synced)
+#   5. install and update the Claude, Codex, pi and agy plugins the (synced)
 #      dotfiles declare, for each of those tools that is installed
 #   6. check Codex hook trust: a plugin updated past what the repo pins can
 #      leave its hook untrusted, which codex silently skips
@@ -109,6 +109,7 @@ if [ -n "$repo" ]; then
   tool_step claude "claude plugin update" bash "$repo/scripts/install-claude-plugins.sh" --update || true
   tool_step codex "codex plugin update" bash "$repo/scripts/install-codex-plugins.sh" --update || true
   tool_step pi "pi package update" bash "$repo/scripts/install-pi-packages.sh" --update || true
+  tool_step agy "agy plugin update" bash "$repo/scripts/install-agy-plugins.sh" || true
   if command -v codex >/dev/null 2>&1 &&
     ! step "codex hook trust check" bash "$repo/scripts/codex-hook-hashes.sh" --check; then
     echo "env-update: to re-trust, paste the output of scripts/codex-hook-hashes.sh (from a checkout) into ~/.codex/config.toml" >&2

@@ -51,13 +51,13 @@ chmod +x "$HOME_DIR/.local/bin/mise"
 # The agent CLIs and nix only need to exist; their scripts are stubbed below.
 TOOLS="$WORK/tools"
 mkdir -p "$TOOLS"
-for t in claude codex pi nix; do printf '#!/bin/sh\nexit 0\n' > "$TOOLS/$t"; chmod +x "$TOOLS/$t"; done
+for t in claude codex pi agy nix; do printf '#!/bin/sh\nexit 0\n' > "$TOOLS/$t"; chmod +x "$TOOLS/$t"; done
 
 # The dotfiles repo: each script records "<name> <args>" and exits with
 # $FAIL_<NAME> (e.g. FAIL_SYNC_DOTFILES), default 0.
 FIXTURE="$WORK/repo"
 mkdir -p "$FIXTURE/scripts"
-for s in sync-dotfiles install-claude-plugins install-codex-plugins install-pi-packages codex-hook-hashes; do
+for s in sync-dotfiles install-claude-plugins install-codex-plugins install-pi-packages install-agy-plugins codex-hook-hashes; do
     var="FAIL_$(printf '%s' "$s" | tr 'a-z-' 'A-Z_')"
     # shellcheck disable=SC2016 # $* and ${...} belong to the stub, not this shell
     printf '#!/bin/sh\necho "%s${*:+ $*}" >> "$CALLS"\nexit "${%s:-0}"\n' "$s" "$var" > "$FIXTURE/scripts/$s.sh"
@@ -131,6 +131,7 @@ nix-update base/Dockerfile
 install-claude-plugins --update
 install-codex-plugins --update
 install-pi-packages --update
+install-agy-plugins
 codex-hook-hashes --check" \
     "self-updates, syncs, upgrades, updates nix to the clone's pins, updates each tool's plugins, then checks codex hook trust"
 assert_eq "$(ls -A "$WORK/tmp")" "" "removes its clone"
@@ -151,6 +152,7 @@ nix-update base/Dockerfile
 install-claude-plugins --update
 install-codex-plugins --update
 install-pi-packages --update
+install-agy-plugins
 codex-hook-hashes --check
 wrapped" \
     "runs each step once, from the newer env-update, without cloning again or leaking its handover variable"

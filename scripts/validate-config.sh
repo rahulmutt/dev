@@ -2,9 +2,10 @@
 #
 # validate-config.sh — check the home dotfiles against the installed tools.
 #
-# Validates ~/.claude/settings.json, ~/.codex/config.toml and
-# ~/.pi/agent/settings.json: no versioned mise install paths, each tool
-# accepts its settings, and every declared plugin and package resolves.
+# Validates ~/.claude/settings.json, ~/.codex/config.toml,
+# ~/.pi/agent/settings.json and agy's (Antigravity's) settings, MCP config and
+# plugin list: no versioned mise install paths, each tool accepts its
+# settings, and every declared plugin and package resolves.
 # Read-only: plugin installs happen in scratch HOMEs.
 #
 # Every check runs even if an earlier one failed, so one run reports
@@ -24,6 +25,9 @@ CODEX_HOOK_HASHES="${CODEX_HOOK_HASHES:-$SCRIPT_DIR/codex-hook-hashes.sh}"
 CLAUDE_SETTINGS="$HOME/.claude/settings.json"
 CODEX_CONFIG="${CODEX_HOME:-$HOME/.codex}/config.toml"
 PI_SETTINGS="$HOME/.pi/agent/settings.json"
+AGY_SETTINGS="$HOME/.gemini/antigravity-cli/settings.json"
+AGY_MCP="$HOME/.gemini/config/mcp_config.json"
+AGY_PLUGINS="$HOME/.config/antigravity/plugins.json"
 
 # Marketplaces another tool wires up locally, not installable from GitHub:
 # nono's packs (always-further/nono-packs) set up always-further as a local
@@ -57,7 +61,7 @@ need() {
 # (installs/node/26) still drift on a major bump, so they count as versioned.
 check_pinned_paths() {
     local f hits
-    for f in "$CLAUDE_SETTINGS" "$CODEX_CONFIG" "$PI_SETTINGS"; do
+    for f in "$CLAUDE_SETTINGS" "$CODEX_CONFIG" "$PI_SETTINGS" "$AGY_SETTINGS" "$AGY_MCP"; do
         need "$f" || continue
         hits="$(grep -noE 'mise/installs/[^/"]+/[0-9][^/" ]*' "$f" || true)"
         if [ -n "$hits" ]; then
@@ -299,6 +303,60 @@ check_pi_packages() {
     done
 }
 
+# agy has no settings validator either, and ignores what it doesn't know, so
+# check the shapes: settings and the MCP config are objects, each MCP server
+# has a command or a url, and the plugin list is a list of GitHub URLs.
+check_agy_config() {
+    if need "$AGY_SETTINGS"; then
+        if jq -e 'type == "object"' "$AGY_SETTINGS" >/dev/null 2>&1; then
+            pass "agy settings.json"
+        else
+            fail "agy settings.json is not a JSON object"
+        fi
+    fi
+    if need "$AGY_MCP"; then
+        if jq -e '.mcpServers | type == "object" and all(.[]; type == "object" and ((.command // .url // .serverUrl) | type == "string"))' \
+            "$AGY_MCP" >/dev/null 2>&1; then
+            pass "agy mcp_config.json"
+        else
+            fail "agy mcp_config.json needs an mcpServers object of servers with a command or url"
+        fi
+    fi
+    if need "$AGY_PLUGINS"; then
+        if jq -e '.plugins | type == "array" and all(type == "string" and test("^https://github\\.com/[^/]+/[^/]+$"))' \
+            "$AGY_PLUGINS" >/dev/null 2>&1; then
+            pass "agy plugins.json"
+        else
+            fail "agy plugins.json is not {\"plugins\": [\"https://github.com/<owner>/<repo>\", ...]}"
+        fi
+    fi
+}
+
+# Each listed plugin is installed, as scripts/install-agy-plugins.sh leaves it
+# at image build: its repo name shows up in `agy plugin list`.
+check_agy_plugins() {
+    local list src name missing=0
+    need "$AGY_PLUGINS" || return
+    if ! list="$(cd "$SCRATCH" && agy plugin list </dev/null 2>&1)"; then
+        fail "agy plugin list failed"
+        printf '%s\n' "$list" | detail
+        return
+    fi
+    for src in $(jq -r '.plugins // [] | .[] | strings' "$AGY_PLUGINS" 2>/dev/null); do
+        name="${src%/}"
+        name="${name##*/}"
+        if printf '%s\n' "$list" | grep -qiwF -- "$name"; then
+            pass "agy plugin $name installed"
+        else
+            fail "agy plugin $name not installed"
+            missing=1
+        fi
+    done
+    if [ "$missing" -eq 1 ]; then
+        printf '%s\n' "$list" | detail
+    fi
+}
+
 main() {
     echo "==> pinned paths"
     check_pinned_paths
@@ -315,6 +373,9 @@ main() {
     echo "==> pi"
     check_pi_settings
     check_pi_packages
+    echo "==> agy"
+    check_agy_config
+    check_agy_plugins
 
     if [ "$failures" -gt 0 ]; then
         echo "${failures} check(s) failed"
