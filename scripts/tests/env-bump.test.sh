@@ -259,8 +259,9 @@ ARG NIX_VERSION=2.35.2
 ARG NIXPKGS_REV=aaaa
 ARG MISE_VERSION=v2026.10.0
 ARG TARGETARCH
+ARG AGY_VERSION=1.5.28-111
 EOF
-printf '%s\t%s\n' MISE_VERSION v2026.12.6 NIX_VERSION 2.36.0 NIXPKGS_REV bbbb \
+printf '%s\t%s\n' MISE_VERSION v2026.12.6 NIX_VERSION 2.36.0 NIXPKGS_REV bbbb AGY_VERSION 1.5.29-222 \
     NIXPKGS_NOTE 'nixos-26.11 as of 2026-12-10 (26.11.1731, devenv 2.4.0).' > "$WORK/pins.tsv"
 
 echo
@@ -269,6 +270,7 @@ OUT="$(bash "$BUMP" --rewrite-dockerfile "$WORK/Dockerfile" "$WORK/pins.tsv")"
 printf '%s\n' "$OUT" > "$WORK/Dockerfile.after"
 assert_contains "$OUT" 'ARG MISE_VERSION=v2026.12.6' "mise pin"
 assert_contains "$OUT" 'ARG NIX_VERSION=2.36.0' "nix pin"
+assert_contains "$OUT" 'ARG AGY_VERSION=1.5.29-222' "agy pin"
 assert_contains "$OUT" "$(printf '# nixos-26.11 as of 2026-12-10 (26.11.1731, devenv 2.4.0).\nARG NIXPKGS_REV=bbbb')" "nixpkgs pin and its note"
 assert_contains "$OUT" 'ARG USERNAME=dev' "untracked ARG kept"
 assert_contains "$OUT" 'ARG TARGETARCH' "ARG without a value kept"
@@ -291,12 +293,50 @@ assert_contains "$OUT" '| `MISE_VERSION` | `v2026.10.0` | `v2026.12.6` |' "mise 
 assert_contains "$OUT" '| `NIX_VERSION` | `2.35.2` | `2.36.0` |' "nix row"
 # shellcheck disable=SC2016
 assert_contains "$OUT" '| `NIXPKGS_REV` | `aaaa` | `bbbb` |' "nixpkgs row"
+# shellcheck disable=SC2016
+assert_contains "$OUT" '| `AGY_VERSION` | `1.5.28-111` | `1.5.29-222` |' "agy row"
 assert_not_contains "$OUT" 'USERNAME' "untracked ARG not listed"
 
 echo
 echo "test: --base-summary prints nothing when no pin moved"
 OUT="$(bash "$BUMP" --base-summary "$WORK/Dockerfile" "$WORK/Dockerfile")"
 if [ -z "$OUT" ]; then ok "empty output"; else bad "empty output (got: $OUT)"; fi
+
+# ===========================================================================
+# The latest agy build, from a manifest per platform. Local file:// manifests
+# stand in for Google's updater.
+manifest() { # <dir> <arch> <url field>
+    mkdir -p "$1"
+    printf '{"version":"x","url":"%s"}\n' "$3" > "$1/linux_$2.json"
+}
+TARBALLS=https://storage.googleapis.com/antigravity-public/antigravity-cli
+manifest "$WORK/agy-same" amd64 "$TARBALLS/1.5.30-333/linux-x64/cli_linux_x64.tar.gz"
+manifest "$WORK/agy-same" arm64 "$TARBALLS/1.5.30-333/linux-arm/cli_linux_arm64.tar.gz"
+manifest "$WORK/agy-split" amd64 "$TARBALLS/1.5.30-333/linux-x64/cli_linux_x64.tar.gz"
+manifest "$WORK/agy-split" arm64 "$TARBALLS/1.5.29-222/linux-arm/cli_linux_arm64.tar.gz"
+manifest "$WORK/agy-odd" amd64 "https://example.invalid/agy-latest.tar.gz"
+manifest "$WORK/agy-odd" arm64 "https://example.invalid/agy-latest.tar.gz"
+mkdir -p "$WORK/agy-missing"
+
+echo
+echo "test: --latest-agy reads the build both manifests name"
+if OUT="$(AGY_MANIFEST_BASE="file://$WORK/agy-same" bash "$BUMP" --latest-agy 2>&1)"; then
+    if [ "$OUT" = "1.5.30-333" ]; then ok "build 1.5.30-333"; else bad "build 1.5.30-333 (got: $OUT)"; fi
+else
+    bad "lookup succeeds (got: $OUT)"
+fi
+
+for case in split:disagree odd:"no agy build" missing:"manifest failed"; do
+    dir="${case%%:*}" why="${case#*:}"
+    echo
+    echo "test: --latest-agy fails when the manifests are $dir"
+    if OUT="$(AGY_MANIFEST_BASE="file://$WORK/agy-$dir" bash "$BUMP" --latest-agy 2>&1)"; then
+        bad "lookup fails (got: $OUT)"
+    else
+        ok "lookup fails"
+        assert_contains "$OUT" "$why" "says why"
+    fi
+done
 
 # ===========================================================================
 echo

@@ -1,0 +1,8 @@
+{
+  "plugins": [
+    "https://github.com/obra/superpowers",
+    "https://github.com/DietrichGebert/ponytail",
+    "https://github.com/rahulmutt/devkit",
+    "https://github.com/pbakaus/impeccable"
+  ]
+}

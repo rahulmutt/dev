@@ -134,6 +134,15 @@ RUN --mount=type=cache,id=mise-downloads-${TARGETARCH},target=/home/${USERNAME}/
       [ -d "${MISE_DATA_DIR}/installs/${rel}" ] || rm -rf "$d"; \
     done
 
+# ---- antigravity (agy) ----
+# Google ships agy only as a tarball from its own bucket (no npm package or
+# GitHub release), so it is pinned here as <version>-<build id> and Env Bump
+# moves the pin. Its self-updater is off: env-update brings it to the pin.
+ENV AGY_CLI_DISABLE_AUTO_UPDATE=true
+ARG AGY_VERSION=1.5.29-4984632496750592
+RUN --mount=type=bind,source=scripts/install-agy.sh,target=/tmp/install-agy.sh \
+    bash /tmp/install-agy.sh "${AGY_VERSION}"
+
 # ---- dev tooling ----
 RUN git clone https://github.com/tmux-plugins/tpm "${HOME}/.tmux/plugins/tpm" \
  && git clone https://github.com/LazyVim/starter "${HOME}/.config/nvim" \
@@ -143,6 +152,7 @@ RUN git clone https://github.com/tmux-plugins/tpm "${HOME}/.tmux/plugins/tpm" \
 COPY --chown=${USERNAME}:${USERNAME} ./.claude/ /home/${USERNAME}/.claude/
 COPY --chown=${USERNAME}:${USERNAME} ./.codex/ /home/${USERNAME}/.codex/
 COPY --chown=${USERNAME}:${USERNAME} ./.config/ /home/${USERNAME}/.config/
+COPY --chown=${USERNAME}:${USERNAME} ./.gemini/ /home/${USERNAME}/.gemini/
 COPY --chown=${USERNAME}:${USERNAME} ./.pi/ /home/${USERNAME}/.pi/
 COPY --chown=${USERNAME}:${USERNAME} ./.tmux.conf /home/${USERNAME}/.tmux.conf
 
@@ -170,6 +180,12 @@ RUN --mount=type=bind,source=scripts/install-codex-plugins.sh,target=/tmp/instal
 # the build.
 RUN --mount=type=bind,source=scripts/install-pi-packages.sh,target=/tmp/install-pi-packages.sh \
     bash /tmp/install-pi-packages.sh
+
+# ---- agy plugins ----
+# Install the plugins .config/antigravity/plugins.json lists. Not best effort:
+# a failed plugin fails the build.
+RUN --mount=type=bind,source=scripts/install-agy-plugins.sh,target=/tmp/install-agy-plugins.sh \
+    bash /tmp/install-agy-plugins.sh
 
 # ---- tmux and nvim plugins ----
 # Best effort, as they were in post-create.sh.

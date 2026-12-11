@@ -40,7 +40,11 @@ CODEX_CONFIG=".codex/config.toml"
 # The base image. Its `ARG` pins below are bumped to their latest releases;
 # the Debian base is a floating tag (trixie-slim) and needs no bump.
 DOCKERFILE="base/Dockerfile"
-BASE_PINS=(MISE_VERSION NIX_VERSION NIXPKGS_REV)
+BASE_PINS=(MISE_VERSION NIX_VERSION NIXPKGS_REV AGY_VERSION)
+
+# Where agy's self-updater looks for the latest build: one JSON manifest per
+# platform, whose "url" is the build's tarball (.../antigravity-cli/<version>-<build id>/...).
+AGY_MANIFEST_BASE="${AGY_MANIFEST_BASE:-https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests}"
 
 # --bump keeps each entry's existing precision, and every entry is already an
 # exact three-part version, so bumped entries stay exactly pinned. `mise upgrade`
@@ -247,11 +251,33 @@ latest_tag() {
         tail -n 1
 }
 
+# The agy build the manifests at $AGY_MANIFEST_BASE name as latest, as
+# <version>-<build id>. Fails unless every platform the image is built for
+# names the same build: a pin only one architecture can install would break
+# the other's image.
+latest_agy() {
+    local a url build="" b
+    for a in amd64 arm64; do
+        url="$(curl -fsSL "$AGY_MANIFEST_BASE/linux_$a.json" | jq -r '.url // empty')" || {
+            echo "env-bump: fetching the agy linux_$a manifest failed" >&2
+            return 1
+        }
+        b="$(sed -nE 's#.*/antigravity-cli/([0-9]+\.[0-9]+\.[0-9]+-[0-9]+)/.*#\1#p' <<<"$url")"
+        [ -n "$b" ] || { echo "env-bump: no agy build in the linux_$a manifest url '$url'" >&2; return 1; }
+        if [ -n "$build" ] && [ "$b" != "$build" ]; then
+            echo "env-bump: agy manifests disagree: $build vs $b" >&2
+            return 1
+        fi
+        build="$b"
+    done
+    echo "$build"
+}
+
 # Write the latest base-image pins to <pins>, as rewrite_dockerfile reads them.
 # Fails, writing nothing usable, if any lookup fails: a pin that silently fell
 # back to "unchanged" would read as "no update" in the PR.
 latest_base_pins() {
-    local out="$1" mise nix nix_candidates v branch branch_sha ref channel release devenv note
+    local out="$1" mise nix nix_candidates v branch branch_sha ref channel release devenv note agy
 
     mise="$(latest_tag https://github.com/jdx/mise '^v[0-9]{4}\.[0-9]+\.[0-9]+$')"
     [ -n "$mise" ] || { echo "env-bump: no mise release tag found" >&2; return 1; }
@@ -301,11 +327,13 @@ latest_base_pins() {
     release="${release%.*}"
     note="$branch as of $(date -u +%Y-%m-%d) ($release${devenv:+, devenv $devenv})."
 
-    printf '%s\t%s\n' MISE_VERSION "$mise" NIX_VERSION "$nix" NIXPKGS_REV "$branch_sha" NIXPKGS_NOTE "$note" >"$out"
+    agy="$(latest_agy)" || return 1
+
+    printf '%s\t%s\n' MISE_VERSION "$mise" NIX_VERSION "$nix" NIXPKGS_REV "$branch_sha" NIXPKGS_NOTE "$note" AGY_VERSION "$agy" >"$out"
 }
 
 usage() {
-    echo "usage: $0 [--summary-out <file>] | --summary <before> <after> | --partial-bump <stderr-file> | --rewrite-hooks <config> <block> | --hooks-summary <before> <after> | --rewrite-dockerfile <dockerfile> <pins> | --base-summary <before> <after>" >&2
+    echo "usage: $0 [--summary-out <file>] | --summary <before> <after> | --partial-bump <stderr-file> | --rewrite-hooks <config> <block> | --hooks-summary <before> <after> | --rewrite-dockerfile <dockerfile> <pins> | --base-summary <before> <after> | --latest-agy" >&2
     exit 2
 }
 
@@ -494,6 +522,11 @@ main() {
             [ "$#" -eq 3 ] || usage
             render_base_summary "$2" "$3"
             return 0
+            ;;
+        --latest-agy)
+            [ "$#" -eq 1 ] || usage
+            latest_agy
+            return
             ;;
     esac
 

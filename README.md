@@ -59,10 +59,11 @@ step (baked into the image) only trusts and installs the workspace's own
   [devenv](https://devenv.sh/), always installed.
 - **AI coding agents:** [pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent),
   [claude](https://www.npmjs.com/package/@anthropic-ai/claude-code),
-  [codex](https://www.npmjs.com/package/@openai/codex), and opencode — plus
+  [codex](https://www.npmjs.com/package/@openai/codex), opencode, and
+  Google's [Antigravity CLI](https://antigravity.google/) (`agy`) — plus
   `codeburn`, `skills`, `vsync`, and `nono`.
-- **Dotfiles:** preconfigured `.claude`, `.codex`, `.config`, `.pi`, and
-  `.tmux.conf`.
+- **Dotfiles:** preconfigured `.claude`, `.codex`, `.config`, `.gemini`, `.pi`,
+  and `.tmux.conf`.
 - **Claude plugins:** superpowers, ponytail, devkit, impeccable, claude-hud
   (the status line), chrome-devtools-mcp and a few official ones, installed at
   build time from `.claude/settings.json` by `scripts/install-claude-plugins.sh`.
@@ -105,12 +106,16 @@ step (baked into the image) only trusts and installs the workspace's own
   stops running it; the daily env-bump PR refreshes the `[hooks.state]` block,
   and CI's devpod check fails on a stale one. To refresh by hand, paste the
   output of `scripts/codex-hook-hashes.sh`.
+- **Antigravity (`agy`) plugins:** superpowers, ponytail, devkit and impeccable,
+  installed at build time from `.config/antigravity/plugins.json`, plus
+  chrome-devtools-mcp (headless, on the image's Chromium) as an MCP server. See
+  [Antigravity](#antigravity-agy).
 
 ## Syncing the dotfiles to your own machine
 
 You don't need the container to use these dotfiles. The repo ships a sync tool
-that copies the tracked dotfiles (`.claude`, `.codex`, `.config`, `.pi`,
-`.tmux.conf`) into your home directory.
+that copies the tracked dotfiles (`.claude`, `.codex`, `.config`, `.gemini`,
+`.pi`, `.tmux.conf`) into your home directory.
 
 It is safe by design: for each file it compares the SHA-256 of the repo copy
 against the one already on your system, skips anything identical, and — before
@@ -136,14 +141,17 @@ Show what would change, modify nothing:
 curl -fsSL https://raw.githubusercontent.com/rahulmutt/dev/main/scripts/install.sh | sh -s -- --dry-run
 ```
 
-Syncing `.claude/settings.json`, `.codex/config.toml` and
-`.pi/agent/settings.json` only declares the plugins. Fetch them (add
-`--update` to also update installed ones) with:
+Syncing `.claude/settings.json`, `.codex/config.toml`,
+`.pi/agent/settings.json` and `.config/antigravity/plugins.json` only declares
+the plugins. Fetch them (add `--update` to the first three to also update
+installed ones; the agy script always reinstalls, which is how agy updates)
+with:
 
 ```sh
 scripts/install-claude-plugins.sh
 scripts/install-codex-plugins.sh
 scripts/install-pi-packages.sh
+scripts/install-agy-plugins.sh
 ```
 
 Apply without the interactive prompt:
@@ -202,7 +210,7 @@ about 26 GitHub API calls and the unauthenticated limit is 60 per hour:
 
 A daily workflow (`.github/workflows/env-bump.yaml`, running
 `scripts/env-bump.sh`) bumps every pin to its latest release -- including the
-mise, Nix and nixpkgs pins in `base/Dockerfile` -- and re-trusts the Codex
+mise, Nix, nixpkgs and agy pins in `base/Dockerfile` -- and re-trusts the Codex
 plugin hooks, then opens or refreshes a single `env-bump` PR whose
 devpod checks prove the result still installs and validates.
 
@@ -222,11 +230,13 @@ to date, then execs the command if one is given (e.g. `env-update claude`):
    profile changes and the old one is put back if the swap fails. Whenever
    either moves, the profile's old generations are dropped and the store is
    garbage-collected, deleting the versions they replaced.
-6. Installs and updates the plugins the dotfiles declare, for each of Claude,
-   Codex and pi that is installed (`scripts/install-claude-plugins.sh`,
+6. Brings agy to `main`'s `AGY_VERSION` in `base/Dockerfile`
+   (`scripts/install-agy.sh --from`), installing it if the image predates it.
+7. Installs and updates the plugins the dotfiles declare, for each of Claude,
+   Codex, pi and agy that is installed (`scripts/install-claude-plugins.sh`,
    `install-codex-plugins.sh` and `install-pi-packages.sh`, each with
-   `--update`; pinned pi packages stay put).
-7. Checks Codex hook trust: a plugin updated past the version `main` pinned
+   `--update`, and `install-agy-plugins.sh`; pinned pi packages stay put).
+8. Checks Codex hook trust: a plugin updated past the version `main` pinned
    trust for can leave a hook untrusted, which codex silently skips. It says
    how to re-trust if so.
 
@@ -264,6 +274,35 @@ startup. No manual `pi install` step is needed.
 The same file also turns on pi's built-in `codemode` tool (`"defaultTools":
 ["+codemode"]`), which lets the model script several tool calls in one step.
 
+### Antigravity (agy)
+
+Google ships the Antigravity CLI only as a tarball per build (no npm package or
+GitHub release), so mise can't manage it. `base/Dockerfile` pins it as
+`AGY_VERSION=<version>-<build id>`, `scripts/install-agy.sh` installs that build
+as `~/.local/bin/agy`, and Env Bump moves the pin to the build Google's updater
+names for both architectures. Its own self-updater is off
+(`AGY_CLI_DISABLE_AUTO_UPDATE=true`); `env-update` brings it to the pin. It is
+one ~340 MB binary, which the image now carries.
+
+Sign in once per container with `agy login --no-browser` (it prints a URL to
+open on your machine), or set `GEMINI_API_KEY` and `"modelProvider": "gemini"`
+in its settings. Credentials are not dotfiles and are never synced.
+
+What the dotfiles set up, mirroring the Claude and Codex configs:
+
+- `.gemini/antigravity-cli/settings.json`: tools run without asking
+  (`"toolPermission": "always-proceed"`, like Claude's `bypassPermissions` and
+  Codex's `approval_policy = "never"` -- the container is the sandbox), and
+  tips and the feedback survey are off.
+- `.gemini/config/mcp_config.json`: chrome-devtools-mcp, headless and
+  isolated, on the image's Chromium, with usage statistics off.
+- `.config/antigravity/plugins.json`: the plugins, as GitHub URLs. agy keeps no
+  list of its own, so `scripts/install-agy-plugins.sh` runs
+  `agy plugin install` for each; agy accepts both Antigravity plugins and
+  Claude Code ones, and reinstalling is its update. superpowers and ponytail
+  ship native Antigravity plugins; devkit and impeccable install through
+  agy's Claude-plugin support. claude-hud is Claude-only.
+
 ## Development
 
 The repo's own dev tooling is declared in the root `mise.toml` (separate from
@@ -292,7 +331,7 @@ Nix and devenv working, and every tool in `.config/mise/config.toml` actually
 executing (not merely resolving to a mise shim).
 
 It also runs `scripts/validate-config.sh` in the image, which checks the
-baked-in Claude, Codex and pi dotfiles against the installed tools: each
+baked-in Claude, Codex, pi and agy dotfiles against the installed tools: each
 tool accepts its settings (`claude doctor`, `codex doctor`), every declared
 plugin and package resolves, Codex hook trust is current, and no settings
 file names a versioned mise install path (use `installs/<tool>/latest/`).

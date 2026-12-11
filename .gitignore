@@ -2,3 +2,10 @@
 /.pi/agent/auth.json
 /.pi/agent/npm/
 /.pi/agent/git/
+
+# agy (Antigravity): track the declarative settings only; ignore installed
+# plugins, conversations, logs and per-project state
+/.gemini/config/plugins/
+/.gemini/config/projects/
+/.gemini/antigravity-cli/conversations/
+/.gemini/antigravity-cli/*.log

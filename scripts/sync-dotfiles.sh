@@ -3,7 +3,7 @@
 # sync-dotfiles.sh — safely sync the dotfiles in this repo into your home dir.
 #
 # The repo is the source of truth. For every git-tracked file under the known
-# dotfile roots (.claude, .codex, .config, .pi, .tmux.conf) the script compares
+# dotfile roots (.claude, .codex, .config, .gemini, .pi, .tmux.conf) the script compares
 # the SHA-256 of the repo copy against the SHA-256 of the file already on your
 # system. When they differ (or the target is missing) it copies the repo
 # version over — but first it backs up whatever was there into a timestamped
@@ -37,7 +37,7 @@ REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 # Dotfile roots that map into the home directory. Everything else in the repo
 # (base/, ngrok/, scripts/, .devcontainer/, .github/, README.md, ...) is repo
 # infrastructure and is intentionally left out.
-DOTFILE_ROOTS=(.claude .codex .config .pi .tmux.conf)
+DOTFILE_ROOTS=(.claude .codex .config .gemini .pi .tmux.conf)
 
 # --- args -------------------------------------------------------------------
 DRY_RUN=0

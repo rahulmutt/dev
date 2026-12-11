@@ -2,7 +2,7 @@
 #
 # Tests for scripts/validate-config.sh.
 #
-# claude, codex and the codex hook check are replaced with stubs, and each test
+# claude, codex, agy and the codex hook check are replaced with stubs, and each test
 # runs against a fixture HOME, so these tests never touch the network or the
 # real dotfiles.
 #
@@ -88,6 +88,20 @@ case "$1" in
 esac
 EOF
 
+# agy: `plugin list` prints the fixture's plugins, except $STUB_AGY_PLUGIN_GONE;
+# it fails outright if STUB_AGY_LIST_FAILS is set.
+cat > "$STUBS/agy" <<'EOF'
+#!/bin/sh
+echo "agy $*" >> "$CALLS"
+if [ "$1 $2" = "plugin list" ]; then
+    if [ -n "${STUB_AGY_LIST_FAILS:-}" ]; then echo "not logged in"; exit 1; fi
+    for p in superpowers devkit; do
+        [ "$p" = "${STUB_AGY_PLUGIN_GONE:-}" ] || echo "$p (installed)"
+    done
+fi
+exit 0
+EOF
+
 cat > "$STUBS/hook-hashes" <<'EOF'
 #!/bin/sh
 echo "hook-hashes $*" >> "$CALLS"
@@ -99,7 +113,7 @@ chmod +x "$STUBS"/*
 # make_home <dir>: a fixture HOME whose dotfiles all pass.
 make_home() {
     local h="$1"
-    mkdir -p "$h/.claude" "$h/.codex" "$h/.pi/agent/npm/node_modules/pi-foo" "$h/.pi/agent/git/github.com/o/r"
+    mkdir -p "$h/.claude" "$h/.codex" "$h/.gemini/antigravity-cli" "$h/.gemini/config" "$h/.config/antigravity" "$h/.pi/agent/npm/node_modules/pi-foo" "$h/.pi/agent/git/github.com/o/r"
     cat > "$h/.claude/settings.json" <<'EOF'
 {
   "statusLine": {"type": "command", "command": "/home/dev/.local/share/mise/installs/bun/latest/bin/bun x"},
@@ -127,6 +141,11 @@ EOF
     cat > "$h/.pi/agent/settings.json" <<'EOF'
 {"packages": ["npm:pi-foo", "git:github.com/o/r"]}
 EOF
+    echo '{"toolPermission": "always-proceed"}' > "$h/.gemini/antigravity-cli/settings.json"
+    echo '{"mcpServers": {"chrome-devtools": {"command": "npx", "args": ["-y", "chrome-devtools-mcp@latest"]}}}' \
+        > "$h/.gemini/config/mcp_config.json"
+    echo '{"plugins": ["https://github.com/obra/superpowers", "https://github.com/rahulmutt/devkit"]}' \
+        > "$h/.config/antigravity/plugins.json"
 }
 
 # run_validate <home> [VAR=value ...]: sets STATUS, OUT and CALLS_OUT.
@@ -332,6 +351,49 @@ run_validate "$H" STUB_HOOKS_STALE=1
 assert_status 1 "exits 1"
 assert_contains "$OUT" "FAIL  codex hook trust" "hook check fails"
 assert_contains "$CALLS_OUT" "hook-hashes --check" "runs the hook check"
+
+# --- agy ----------------------------------------------------------------------
+echo
+echo "test: agy plugins are checked against agy plugin list"
+H="$WORK/clean"
+run_validate "$H"
+assert_contains "$OUT" "ok    agy plugin superpowers installed" "an installed plugin passes"
+assert_contains "$OUT" "ok    agy plugin devkit installed" "matched by repo name"
+assert_contains "$OUT" "ok    agy mcp_config.json" "mcp config passes"
+
+echo
+echo "test: a listed agy plugin that isn't installed fails"
+run_validate "$H" STUB_AGY_PLUGIN_GONE=devkit
+assert_status 1 "exits 1"
+assert_contains "$OUT" "FAIL  agy plugin devkit not installed" "names the plugin"
+assert_contains "$OUT" "superpowers (installed)" "prints what agy lists"
+
+echo
+echo "test: a failing agy plugin list fails"
+run_validate "$H" STUB_AGY_LIST_FAILS=1
+assert_status 1 "exits 1"
+assert_contains "$OUT" "FAIL  agy plugin list failed" "says so"
+assert_contains "$OUT" "not logged in" "prints agy's output"
+
+echo
+echo "test: malformed agy config fails"
+H="$WORK/agy-bad"; make_home "$H"
+echo '[]' > "$H/.gemini/antigravity-cli/settings.json"
+echo '{"mcpServers": {"x": {"args": []}}}' > "$H/.gemini/config/mcp_config.json"
+echo '{"plugins": ["obra/superpowers"]}' > "$H/.config/antigravity/plugins.json"
+run_validate "$H"
+assert_status 1 "exits 1"
+assert_contains "$OUT" "FAIL  agy settings.json is not a JSON object" "settings shape"
+assert_contains "$OUT" "FAIL  agy mcp_config.json" "server without a command"
+assert_contains "$OUT" "FAIL  agy plugins.json" "plugin entry that isn't a GitHub URL"
+
+echo
+echo "test: a versioned mise path in agy's MCP config fails"
+H="$WORK/agy-drift"; make_home "$H"
+echo '{"mcpServers": {"x": {"command": "/home/dev/.local/share/mise/installs/node/26.1.0/bin/npx"}}}' > "$H/.gemini/config/mcp_config.json"
+run_validate "$H"
+assert_status 1 "exits 1"
+assert_contains "$OUT" "FAIL  .gemini/config/mcp_config.json names a versioned" "names the file"
 
 echo
 echo "$PASS passed, $FAIL failed"

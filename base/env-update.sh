@@ -16,14 +16,16 @@
 #   3. mise upgrade --interactive --bump --minimum-release-age 0s
 #   4. bring Nix and devenv to the repo's pins in base/Dockerfile, deleting
 #      the versions they replace (nix-update.sh), if nix is installed
-#   5. install and update the Claude, Codex and pi plugins the (synced)
+#   5. bring agy (Antigravity) to the repo's pin in base/Dockerfile
+#      (install-agy.sh), installing it if missing
+#   6. install and update the Claude, Codex, pi and agy plugins the (synced)
 #      dotfiles declare, for each of those tools that is installed
-#   6. check Codex hook trust: a plugin updated past what the repo pins can
+#   7. check Codex hook trust: a plugin updated past what the repo pins can
 #      leave its hook untrusted, which codex silently skips
 #
 # The sync comes before the upgrade because it replaces
 # ~/.config/mise/config.toml with the repo's pins; the upgrade then bumps
-# anything newer on top, rather than the sync undoing the bumps. Steps 2 and 4-6 run
+# anything newer on top, rather than the sync undoing the bumps. Steps 2 and 4-7 run
 # from the fresh clone, and step 0 makes this script the clone's too, so
 # they all use the current scripts, not the image's. A
 # failed or cancelled step only warns, so the wrapped command still runs
@@ -106,9 +108,11 @@ if [ -n "$repo" ]; then
   else
     echo "env-update: nix not installed, skipping its update"
   fi
+  step "agy update" bash "$repo/scripts/install-agy.sh" --from "$repo/base/Dockerfile" || true
   tool_step claude "claude plugin update" bash "$repo/scripts/install-claude-plugins.sh" --update || true
   tool_step codex "codex plugin update" bash "$repo/scripts/install-codex-plugins.sh" --update || true
   tool_step pi "pi package update" bash "$repo/scripts/install-pi-packages.sh" --update || true
+  tool_step agy "agy plugin update" bash "$repo/scripts/install-agy-plugins.sh" || true
   if command -v codex >/dev/null 2>&1 &&
     ! step "codex hook trust check" bash "$repo/scripts/codex-hook-hashes.sh" --check; then
     echo "env-update: to re-trust, paste the output of scripts/codex-hook-hashes.sh (from a checkout) into ~/.codex/config.toml" >&2
