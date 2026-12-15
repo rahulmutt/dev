@@ -85,7 +85,7 @@ RUN mkdir -p \
 
 # ---- nix (single-user) + devenv ----
 # Ahead of mise so that toolchain bumps never invalidate this layer.
-ARG NIX_VERSION=2.36.0
+ARG NIX_VERSION=2.36.1
 # nixos-26.11 as of 2026-12-13 (26.11.2320, devenv 2.4.0).
 ARG NIXPKGS_REV=ff8c1669a92f2e940794464130164ea73ed8c9a6
 # The single quotes are intentional: the literal line goes into .bashrc and is
