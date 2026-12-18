@@ -42,7 +42,7 @@ enabled = true
 
 [hooks.state."devkit@devkit-marketplace:hooks/hooks-codex.json:session_start:0:0"]
 trusted_hash = "sha256:687e7af87f0cb59b1bcc71d368e097304b45d84999c90dc97358a22811691a3f"
-trusted_content_hash = "sha256:aad4081250f5f9d8a74551abd61415b9fdf4f3916c455a54150e1386d4b9b959"
+trusted_content_hash = "sha256:d1f1a8da4ee92313a94fe1972b395ff0d7ec6220ff108cbc7031bb536f93e997"
 
 [hooks.state."impeccable@impeccable:hooks/hooks.json:post_tool_use:0:0"]
 trusted_hash = "sha256:ef1af3fdd00795eb147f270bb961e3a537d5e551066953eea57efa334c3467c1"
