@@ -93,13 +93,13 @@ check_claude_settings() {
     canary="$SCRATCH/claude-canary"
     mkdir -p "$canary/.claude"
     echo '{"permissions": {"defaultMode": "notAMode"}}' >"$canary/.claude/settings.json"
-    if ! claude_doctor "$canary" | grep -qF 'Invalid settings'; then
+    if ! grep -qF 'Invalid settings' < <(claude_doctor "$canary"); then
         fail "claude doctor did not report a known-invalid settings file (detection broken)"
         return
     fi
 
     out="$(claude_doctor "$HOME")"
-    if printf '%s\n' "$out" | grep -qF 'Invalid settings'; then
+    if grep -qF 'Invalid settings' <<<"$out"; then
         fail "claude rejects settings.json"
         printf '%s\n' "$out" | sed -n '/Invalid settings/,/^$/p' | detail
     else
@@ -176,11 +176,11 @@ check_claude_plugins() {
     declared="$(jq -r '.extraKnownMarketplaces // {} | keys[]' "$CLAUDE_SETTINGS")"
     for id in $(jq -r '.enabledPlugins // {} | to_entries[] | select(.value == true) | .key' "$CLAUDE_SETTINGS"); do
         market="${id##*@}"
-        if printf '%s\n' "${EXTERNAL_MARKETPLACES[@]}" | grep -qxF "$market"; then
+        if grep -qxF "$market" < <(printf '%s\n' "${EXTERNAL_MARKETPLACES[@]}"); then
             skip "claude plugin $id (marketplace $market is wired locally)"
             continue
         fi
-        if ! printf '%s\n' "$declared" | grep -qxF "$market"; then
+        if ! grep -qxF "$market" <<<"$declared"; then
             fail "claude plugin $id: marketplace $market is not declared in extraKnownMarketplaces"
             continue
         fi
@@ -202,7 +202,7 @@ check_claude_installed() {
     list="$(cd "$SCRATCH" && "$CLAUDE_BIN" plugin list --json </dev/null 2>/dev/null)" || list='[]'
     for id in $(jq -r '.enabledPlugins // {} | to_entries[] | select(.value == true) | .key' "$CLAUDE_SETTINGS"); do
         market="${id##*@}"
-        if printf '%s\n' "${EXTERNAL_MARKETPLACES[@]}" | grep -qxF "$market"; then
+        if grep -qxF "$market" < <(printf '%s\n' "${EXTERNAL_MARKETPLACES[@]}"); then
             continue
         fi
         if jq -e --arg id "$id" 'any(.[]?; .id == $id and .enabled == true)' <<<"$list" >/dev/null 2>&1; then
@@ -345,7 +345,7 @@ check_agy_plugins() {
     for src in $(jq -r '.plugins // [] | .[] | strings' "$AGY_PLUGINS" 2>/dev/null); do
         name="${src%/}"
         name="${name##*/}"
-        if printf '%s\n' "$list" | grep -qiwF -- "$name"; then
+        if grep -qiwF -- "$name" <<<"$list"; then
             pass "agy plugin $name installed"
         else
             fail "agy plugin $name not installed"

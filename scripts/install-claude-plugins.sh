@@ -54,7 +54,7 @@ if [ "$update" -eq 1 ]; then
 fi
 
 for id in $(jq -r '.enabledPlugins // {} | to_entries[] | select(.value == true) | .key' "$saved"); do
-    if ! printf '%s\n' "$declared" | grep -qxF "${id##*@}"; then
+    if ! grep -qxF "${id##*@}" <<<"$declared"; then
         echo "install-claude-plugins: skipping $id (marketplace not in extraKnownMarketplaces)"
         continue
     fi

@@ -24,7 +24,7 @@ assert_eq() {
     if [ "$1" = "$2" ]; then ok "$3"; else bad "$3"; printf '    expected:\n%s\n    got:\n%s\n' "$2" "$1"; fi
 }
 assert_contains() {
-    if printf '%s' "$1" | grep -qF -- "$2"; then ok "$3"; else bad "$3 (missing '$2')"; fi
+    if grep -qF -- "$2" <<<"$1"; then ok "$3"; else bad "$3 (missing '$2')"; fi
 }
 assert_status() {
     if [ "$STATUS" -eq "$1" ]; then ok "$2"; else bad "$2 (exited $STATUS)"; fi
@@ -105,7 +105,7 @@ assert_eq "$CALLS_OUT" "" "installs nothing"
 echo
 echo "test: the repo's plugin list parses"
 mkdir -p "$WORK/h-repo/.config"
-cp -r "$REPO_ROOT/.config/antigravity" "$WORK/h-repo/.config/"
+cp -R "$REPO_ROOT/.config/antigravity" "$WORK/h-repo/.config/"
 run_install "$WORK/h-repo"
 assert_status 0 "exits 0"
 assert_contains "$CALLS_OUT" "agy plugin install https://github.com/obra/superpowers" "installs superpowers"
