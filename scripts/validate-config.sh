@@ -110,7 +110,7 @@ check_claude_settings() {
 # claude ignores an autoCompactWindow outside 100000-1000000 without a word
 # (claude doctor accepts it too), falling back to the model's full window.
 check_claude_autocompact() {
-    local v
+    local v m
     need "$CLAUDE_SETTINGS" || return
     v="$(jq -r '.autoCompactWindow // empty' "$CLAUDE_SETTINGS")"
     if [ -z "$v" ] || [ "$v" = auto ]; then
@@ -120,6 +120,12 @@ check_claude_autocompact() {
     else
         fail "claude autoCompactWindow $v is outside 100000-1000000; claude ignores it"
     fi
+
+    # /autocompact saves per model, and that entry beats the top-level value
+    # for its model only -- so one synced in here would split the models.
+    for m in $(jq -r '.modelSettings // {} | to_entries[] | select(.value | type == "object" and has("autoCompactWindow")) | .key' "$CLAUDE_SETTINGS"); do
+        fail "claude modelSettings.$m.autoCompactWindow overrides autoCompactWindow for that model only; remove it"
+    done
 }
 
 # claude rewrites settings.json whenever it saves a setting: its own key

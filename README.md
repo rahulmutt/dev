@@ -71,8 +71,7 @@ step (baked into the image) only trusts and installs the workspace's own
   with `/ponytail`. Its band above the prompt is hidden (`.claude/.ponytail-band`);
   `/ponytail band` shows it.
   The settings also hide commit/PR attribution (including the newer
-  `Claude-Session` trailer), turn off the feedback survey, Claude-drafted
-  feedback, spinner tips and the self-updater (mise pins claude; update with
+  `Claude-Session` trailer), turn off the feedback survey, spinner tips and the self-updater (mise pins claude; update with
   `env-update claude`). `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` is set too,
   which also hides release notes and turns off telemetry, error reporting,
   feature flags, Remote Control, cloud sessions (`/code-review ultra`),
@@ -80,12 +79,17 @@ step (baked into the image) only trusts and installs the workspace's own
   GitHub marketplaces, which is all of the above, still install and update. LSP plugin recommendations are off via
   `lspRecommendationDisabled` in `~/.claude.json`, which the image sets — it is
   global config, not a dotfile, so syncing the dotfiles doesn't carry it.
-  The default model is Fable. `autoCompactWindow` is 400000: with Fable's 1M
-  context window, auto-compaction then runs at about 367k tokens (the window
-  minus Claude's 33k buffer) instead of near 1M. Every turn re-sends the whole
-  context, so a long session at 900k costs more than twice as much per turn as
-  one at 400k against the plan limits. Change it per session with
-  `/autocompact`; values under 100000 are ignored.
+  The default model is Fable. `autoCompactWindow` is 400000, and the top-level
+  setting applies to every model: on the current 1M-context ones (Fable, Opus,
+  Sonnet, Haiku) auto-compaction runs at about 367k tokens (the window minus Claude's
+  33k buffer), and a 200k model stays capped at its own window. Claude's
+  default is about 400k on those models too, but it can run on to 1M, for
+  example in a resumed long conversation; the explicit value doesn't. Every
+  turn re-sends the whole context, so a long session at 900k costs more than
+  twice as much per turn as one at 400k against the plan limits. `/autocompact`
+  changes it, but saves the value under `modelSettings` for the current model
+  only, where it beats the top-level value; `validate-config.sh` fails if such
+  an entry is synced into the dotfiles. Values under 100000 are ignored.
   `cleanupPeriodDays` is 36500 (100 years), so transcripts in
   `~/.claude/projects/` are effectively never deleted; Claude has no "never"
   value, and its default is 30 days.
