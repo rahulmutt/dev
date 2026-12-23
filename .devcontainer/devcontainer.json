@@ -1,6 +1,6 @@
 {
   "name": "dev",
-  "image": "ghcr.io/rahulmutt/dev:sha-044836e",
+  "image": "ghcr.io/rahulmutt/dev:sha-c9479a0",
   "workspaceFolder": "/workspace",
   "remoteUser": "dev",
   "postCreateCommand": "post-create.sh",
