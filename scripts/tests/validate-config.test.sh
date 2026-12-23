@@ -300,6 +300,14 @@ assert_status 1 "exits 1"
 assert_contains "$OUT" "FAIL  claude autoCompactWindow 40000 is outside" "names the bad value"
 
 echo
+echo "test: a per-model autoCompactWindow fails"
+H="$WORK/autocompact-model"; make_home "$H"
+jq '.modelSettings = {"claude-fable-5-2": {"autoCompactWindow": 1000000}}' "$H/.claude/settings.json" > "$WORK/s.json" && mv "$WORK/s.json" "$H/.claude/settings.json"
+run_validate "$H"
+assert_status 1 "exits 1"
+assert_contains "$OUT" "FAIL  claude modelSettings.claude-fable-5-2.autoCompactWindow overrides" "names the model"
+
+echo
 echo "test: a plugin from an undeclared marketplace fails"
 H="$WORK/undeclared"; make_home "$H"
 jq '.enabledPlugins["x@nowhere"] = true' "$H/.claude/settings.json" > "$WORK/s.json" && mv "$WORK/s.json" "$H/.claude/settings.json"

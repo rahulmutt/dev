@@ -10,7 +10,6 @@
     "pr": "",
     "sessionUrl": false
   },
-  "includeCoAuthoredBy": false,
   "permissions": {
     "defaultMode": "bypassPermissions"
   },
@@ -68,7 +67,6 @@
     }
   },
   "feedbackSurveyRate": 0,
-  "feedbackDrafts": "off",
   "spinnerTipsEnabled": false,
   "autoCompactWindow": 400000,
   "tui": "fullscreen",
