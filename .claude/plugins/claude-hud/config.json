@@ -9,6 +9,8 @@
     "showPromptCache": true,
     "sevenDayThreshold": 0,
     "showModelScopedUsage": true,
-    "externalUsagePath": "~/.cache/claude-hud/usage.json"
+    "externalUsagePath": "~/.cache/claude-hud/usage.json",
+    "contextValue": "both",
+    "autoCompactWindow": 400000
   }
 }
