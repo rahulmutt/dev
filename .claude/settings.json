@@ -72,5 +72,6 @@
   "tui": "fullscreen",
   "skipDangerousModePermissionPrompt": true,
   "theme": "dark",
+  "idleCompaction": true,
   "showTurnDuration": true
 }

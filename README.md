@@ -90,11 +90,16 @@ step (baked into the image) only trusts and installs the workspace's own
   changes it, but saves the value under `modelSettings` for the current model
   only, where it beats the top-level value; `validate-config.sh` fails if such
   an entry is synced into the dotfiles. Values under 100000 are ignored.
+  `idleCompaction` is on, which is also Claude's default: a conversation over
+  200k tokens that sits idle for about an hour is compacted before its prompt
+  cache expires, so the next message doesn't re-send it all uncached.
   `cleanupPeriodDays` is 36500 (100 years), so transcripts in
   `~/.claude/projects/` are effectively never deleted; Claude has no "never"
   value, and its default is 30 days.
 - **Claude status line:** claude-hud, via `.claude/statusline.sh`, showing
-  context use, prompt-cache hit rate and expiry, and the 5-hour, weekly and
+  context use as a percentage and as tokens against the 400k auto-compact
+  window (`display.autoCompactWindow` in claude-hud's config, which must match
+  `autoCompactWindow` in the settings), prompt-cache hit rate and expiry, and the 5-hour, weekly and
   per-model weekly (e.g. Fable) plan limits. Claude only passes the status line
   the first two windows, so `.claude/usage-snapshot.sh` reads the rest from the
   claude.ai usage endpoint with your existing login and writes
