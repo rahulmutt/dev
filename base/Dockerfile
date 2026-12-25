@@ -86,8 +86,8 @@ RUN mkdir -p \
 # ---- nix (single-user) + devenv ----
 # Ahead of mise so that toolchain bumps never invalidate this layer.
 ARG NIX_VERSION=2.36.1
-# nixos-26.11 as of 2026-12-21 (26.11.3221, devenv 2.4.0).
-ARG NIXPKGS_REV=1fbe61b5b2777efca71359c92e61e1a638760997
+# nixos-26.11 as of 2026-12-25 (26.11.3468, devenv 2.4.0).
+ARG NIXPKGS_REV=a70507a5bf7d2cf17e49402ec3da4471a4d2867d
 # The single quotes are intentional: the literal line goes into .bashrc and is
 # expanded when bash starts.
 RUN curl -fsSL "https://releases.nixos.org/nix/nix-${NIX_VERSION}/install" | sh -s -- --no-daemon --no-channel-add \
@@ -98,7 +98,7 @@ RUN curl -fsSL "https://releases.nixos.org/nix/nix-${NIX_VERSION}/install" | sh 
  && echo '. "$HOME/.nix-profile/etc/profile.d/nix.sh"' >> "${HOME}/.bashrc"
 
 # ---- install mise (as the user) ----
-ARG MISE_VERSION=v2026.12.16
+ARG MISE_VERSION=v2026.12.17
 RUN curl -fsSL https://mise.run | MISE_VERSION="${MISE_VERSION}" sh \
  && echo 'eval "$(~/.local/bin/mise activate bash)"' >> "${HOME}/.bashrc"
 
