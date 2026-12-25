@@ -46,15 +46,15 @@ trusted_content_hash = "sha256:d1f1a8da4ee92313a94fe1972b395ff0d7ec6220ff108cbc7
 
 [hooks.state."impeccable@impeccable:hooks/hooks.json:post_tool_use:0:0"]
 trusted_hash = "sha256:ef1af3fdd00795eb147f270bb961e3a537d5e551066953eea57efa334c3467c1"
-trusted_content_hash = "sha256:614fe04f68e7bc6838603842f98b8d327abc9cdf3555c7f0aebe798318c99e2e"
+trusted_content_hash = "sha256:298a30ce6de9eea7b4af3a70b43ada43e2d9229ac742016eaca38f1617c7ca90"
 
 [hooks.state."impeccable@impeccable:hooks/hooks.json:session_start:0:0"]
 trusted_hash = "sha256:41521a3fb63d93184cb0c7ec1c66d229eb66680e818f477fc2f308309e433035"
-trusted_content_hash = "sha256:614fe04f68e7bc6838603842f98b8d327abc9cdf3555c7f0aebe798318c99e2e"
+trusted_content_hash = "sha256:298a30ce6de9eea7b4af3a70b43ada43e2d9229ac742016eaca38f1617c7ca90"
 
 [hooks.state."impeccable@impeccable:hooks/hooks.json:stop:0:0"]
 trusted_hash = "sha256:6470c3ed2daae314239fdb14bf59fee0403648eeef0fe32cabbb09cc28565076"
-trusted_content_hash = "sha256:614fe04f68e7bc6838603842f98b8d327abc9cdf3555c7f0aebe798318c99e2e"
+trusted_content_hash = "sha256:298a30ce6de9eea7b4af3a70b43ada43e2d9229ac742016eaca38f1617c7ca90"
 
 [hooks.state."ponytail@ponytail:hooks/claude-codex-hooks.json:session_start:0:0"]
 trusted_hash = "sha256:daf379e76869a7d247bb3242b5bff22323f3e5ef50562367ec4927f2c53ad0c3"
