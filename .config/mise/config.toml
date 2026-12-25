@@ -2,7 +2,7 @@
 ripgrep = "16.0.0"
 python = "3.15.3"
 neovim = "0.13.0"
-lazygit = "0.68.0"
+lazygit = "0.69.0"
 jq = "1.8.2"
 fd = "10.5.2"
 fzf = "0.76.0"
