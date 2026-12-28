@@ -237,24 +237,24 @@ render_base_summary() {
     echo "$rows"
 }
 
-# Newest tag of the git repo <url> that matches the extended regex <pattern>,
-# in version order. Plain git over HTTPS: no API token, no rate limit.
-latest_tag() {
-    git ls-remote --tags --refs "$1" |
-        sed 's#.*refs/tags/##' |
-        grep -E "$2" |
-        sort -V |
-        tail -n 1
-}
-
 # Write the latest base-image pins to <pins>, as rewrite_dockerfile reads them.
 # Fails, writing nothing usable, if any lookup fails: a pin that silently fell
 # back to "unchanged" would read as "no update" in the PR.
 latest_base_pins() {
-    local out="$1" mise nix nix_candidates v branch branch_sha ref channel release devenv note
+    local out="$1" mise mise_candidates nix nix_candidates v branch branch_sha ref channel release devenv note
 
-    mise="$(latest_tag https://github.com/jdx/mise '^v[0-9]{4}\.[0-9]+\.[0-9]+$')"
-    [ -n "$mise" ] || { echo "env-bump: no mise release tag found" >&2; return 1; }
+    # A mise tag precedes its release binaries, which the installer downloads;
+    # take the newest that is actually downloadable.
+    mise_candidates="$(git ls-remote --tags --refs https://github.com/jdx/mise |
+        sed 's#.*refs/tags/##' | grep -E '^v[0-9]{4}\.[0-9]+\.[0-9]+$' | sort -rV | head -n 5)"
+    mise=""
+    for v in $mise_candidates; do
+        if curl -fsSIL -o /dev/null "https://github.com/jdx/mise/releases/download/$v/mise-$v-linux-x64.tar.gz"; then
+            mise="$v"
+            break
+        fi
+    done
+    [ -n "$mise" ] || { echo "env-bump: no downloadable mise release found" >&2; return 1; }
 
     # A Nix tag can precede its installer on releases.nixos.org; take the
     # newest that is actually downloadable.
