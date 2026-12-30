@@ -86,8 +86,8 @@ RUN mkdir -p \
 # ---- nix (single-user) + devenv ----
 # Ahead of mise so that toolchain bumps never invalidate this layer.
 ARG NIX_VERSION=2.36.1
-# nixos-26.11 as of 2026-12-28 (26.11.3810, devenv 2.4.0).
-ARG NIXPKGS_REV=c0e0185d28c3e3e945c9a937dc59cc1f7ea5c684
+# nixos-26.11 as of 2026-12-30 (26.11.3907, devenv 2.4.0).
+ARG NIXPKGS_REV=2b3e32f383b898dd2d63f0133062d3f176925674
 # The single quotes are intentional: the literal line goes into .bashrc and is
 # expanded when bash starts.
 RUN curl -fsSL "https://releases.nixos.org/nix/nix-${NIX_VERSION}/install" | sh -s -- --no-daemon --no-channel-add \
