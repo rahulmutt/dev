@@ -98,7 +98,7 @@ RUN curl -fsSL "https://releases.nixos.org/nix/nix-${NIX_VERSION}/install" | sh 
  && echo '. "$HOME/.nix-profile/etc/profile.d/nix.sh"' >> "${HOME}/.bashrc"
 
 # ---- install mise (as the user) ----
-ARG MISE_VERSION=v2027.1.0
+ARG MISE_VERSION=v2027.1.1
 RUN curl -fsSL https://mise.run | MISE_VERSION="${MISE_VERSION}" sh \
  && echo 'eval "$(~/.local/bin/mise activate bash)"' >> "${HOME}/.bashrc"
 
